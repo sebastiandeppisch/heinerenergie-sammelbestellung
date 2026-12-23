@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Actions\FetchCoordinateByAddress;
 use App\Enums\GeocodingStatus;
+use App\Enums\GroupRole;
 use App\Models\Advice;
 use App\Models\User;
 use App\Services\NominatimThrottle;
@@ -79,11 +80,9 @@ it('does not let a normal user run the catch up', function (): void {
         'geocoding_status' => GeocodingStatus::FAILED,
     ]);
 
-    // The project renders authorization failures as a redirect rather than a
-    // bare 403, so the proof is that nothing happened.
-    $this->actingAs(User::factory()->create())
+    $this->actingAs(User::factory()->withRole(GroupRole::ADVISOR)->create())
         ->post(route('system-admin.geocode-pending'))
-        ->assertRedirect();
+        ->assertForbidden();
 
     expect($advice->fresh()->geocoding_status)->toBe(GeocodingStatus::FAILED);
 });

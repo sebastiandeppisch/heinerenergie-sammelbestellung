@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Auth;
 
+use App\Enums\GroupRole;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\RegisterRequest;
 use App\Models\Group;
@@ -56,9 +57,7 @@ class RegisterController extends Controller
             return;
         }
 
-        $user->groups()->syncWithoutDetaching([
-            $group->id => ['is_admin' => true],
-        ]);
+        $group->addMember($user, GroupRole::ADMIN);
     }
 
     private function issueEncryptionKey(string $password, Request $request): void

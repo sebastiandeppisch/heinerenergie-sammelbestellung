@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\FieldType;
+use App\Enums\GroupRole;
 use App\Models\Advice;
 use App\Models\FormDefinitionToAdvice;
 use App\Models\FormField;
@@ -35,6 +36,8 @@ test('can be created with sendable', function (): void {
 });
 
 test('advices table can be indexed by regular advisor', function (): void {
+    $this->group->addMember($this->advisor, GroupRole::ADVISOR);
+
     createAdviceWithAndWithoutAdvisor($this->advisor);
     createAdviceWithAndWithoutAdvisor($this->admin);
 
@@ -51,6 +54,8 @@ test('advices table can be indexed by admin', function (): void {
 });
 
 test('group column is hidden for regular advisors', function (): void {
+    $this->group->addMember($this->advisor, GroupRole::ADVISOR);
+
     Group::factory()->create(['parent_id' => $this->group->id]);
 
     app(SessionService::class)->actAsGroup($this->group);
@@ -60,6 +65,8 @@ test('group column is hidden for regular advisors', function (): void {
 });
 
 test('group column is shown for group admins acting in a non-leaf group', function (): void {
+    $this->group->addMember($this->advisor, GroupRole::ADMIN);
+
     Group::factory()->create(['parent_id' => $this->group->id]);
 
     app(SessionService::class)->actAsGroup($this->group, true);
@@ -69,6 +76,8 @@ test('group column is shown for group admins acting in a non-leaf group', functi
 });
 
 test('group column is hidden for group admins acting in a leaf group', function (): void {
+    $this->group->addMember($this->advisor, GroupRole::ADMIN);
+
     app(SessionService::class)->actAsGroup($this->group, true);
 
     $this->actingAs($this->advisor)->get('advices')
@@ -97,7 +106,7 @@ test('form submission preview shows only non-personal fields to group members', 
     $adviceCreator->formDefinition->fields()->save($extraField);
     $extraField->createSubmissionField($formSubmission, 'Balkonkraftwerk');
 
-    $advice->group->users()->attach($this->advisor->id, ['is_admin' => false]);
+    $advice->group->addMember($this->advisor, GroupRole::ADVISOR);
 
     $response = $this->actingAs($this->advisor)->getJson(route('api.advices.formSubmission', $advice))->assertOk();
 
@@ -106,7 +115,7 @@ test('form submission preview shows only non-personal fields to group members', 
 });
 
 test('form submission preview returns null when the advice has no submission', function (): void {
-    $this->group->users()->attach($this->advisor->id, ['is_admin' => false]);
+    $this->group->addMember($this->advisor, GroupRole::ADVISOR);
 
     $advice = Advice::factory()->create(['group_id' => $this->group->id]);
 
@@ -126,6 +135,8 @@ test('form submission preview is forbidden for users outside the advice group', 
 });
 
 test('advices map can be indexed by regular advisor', function (): void {
+    $this->group->addMember($this->advisor, GroupRole::ADVISOR);
+
     createAdviceWithAndWithoutAdvisor($this->advisor);
     createAdviceWithAndWithoutAdvisor($this->admin);
 

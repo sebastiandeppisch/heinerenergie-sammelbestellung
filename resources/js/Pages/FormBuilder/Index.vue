@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isActingWithRole } from '@/authHelper';
 import CreateFromTemplateModal from '@/components/CreateFromTemplateModal.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { Badge } from '@/shadcn/components/ui/badge';
@@ -105,11 +106,11 @@ function openMapPointTemplate() {
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
                         <DropdownMenuItem @click="createNewForm">Leeres Formular</DropdownMenuItem>
-                        <DropdownMenuItem @click="openAdviceTemplate">Beratungsformular</DropdownMenuItem>
-                        <DropdownMenuItem @click="openMapPointTemplate">Kartenpunkt-Formular</DropdownMenuItem>
+                        <DropdownMenuItem v-if="isActingWithRole('advisor')" @click="openAdviceTemplate">Beratungsformular</DropdownMenuItem>
+                        <DropdownMenuItem v-if="isActingWithRole('mapper')" @click="openMapPointTemplate">Kartenpunkt-Formular</DropdownMenuItem>
                     </DropdownMenuContent>
                 </DropdownMenu>
-                <Button v-else @click="createNewChecklist">
+                <Button v-else-if="isActingWithRole('admin')" @click="createNewChecklist">
                     <Plus class="h-4 w-4" />
                     Neue Checkliste
                 </Button>
@@ -131,7 +132,7 @@ function openMapPointTemplate() {
         <Tabs v-model="activeTab">
             <TabsList>
                 <TabsTrigger value="forms">Formulare ({{ formDefinitions.length }})</TabsTrigger>
-                <TabsTrigger value="checklists">Checklisten ({{ checklists.length }})</TabsTrigger>
+                <TabsTrigger v-if="isActingWithRole('admin')" value="checklists">Checklisten ({{ checklists.length }})</TabsTrigger>
             </TabsList>
 
             <TabsContent value="forms">

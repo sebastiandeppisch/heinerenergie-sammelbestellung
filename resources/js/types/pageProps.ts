@@ -4,6 +4,7 @@ import { PageProps } from '@inertiajs/core';
 export interface CustomPageProps extends PageProps {
     auth: {
         user: App.Data.UserData | null;
+        roles?: App.Enums.GroupRole[];
         currentGroup?: App.Data.GroupBaseData;
         availableGroups?: App.Data.GroupData[];
     };

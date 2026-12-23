@@ -23,6 +23,10 @@ class FormSubmissionController extends Controller
 {
     public function index(IndexFormSubmissionRequest $request, GroupContextContract $groupContext): Response
     {
+        $this->authorize('viewAny', FormSubmission::class);
+
+        $roles = $groupContext->rolesInCurrentGroup($request->user());
+
         $formsubmissions = FormSubmission::query()
             ->with(['submissionFields', 'submissionFields.formField', 'submissionFields.formField.options', 'submissionFields.options']);
 
@@ -35,8 +39,8 @@ class FormSubmissionController extends Controller
         }
 
         $formsubmissions = $formsubmissions->orderBy('submitted_at', $request->sorting())
-            ->whereHas('formDefinition', function ($query): void {
-                $query->where('type', FormType::Form);
+            ->whereHas('formDefinition', function ($query) use ($roles): void {
+                $query->where('type', FormType::Form)->manageableWithRoles($roles);
             })
             ->where(function ($query) use ($request): void {
                 if ($request->dateFrom()) {
@@ -55,7 +59,8 @@ class FormSubmissionController extends Controller
             ->paginate(10);
 
         $formDefinitions = FormDefinition::with(['fields', 'adviceCreator', 'mapPointCreator'])
-            ->where('type', FormType::Form);
+            ->where('type', FormType::Form)
+            ->manageableWithRoles($roles);
 
         if ($groupContext->getCurrentGroup() !== null) {
             $formDefinitions = $formDefinitions->where('group_id', $groupContext->getCurrentGroup()->id);
@@ -96,6 +101,8 @@ class FormSubmissionController extends Controller
 
     public function markSeen(Request $request, FormSubmission $formSubmission): RedirectResponse
     {
+        $this->authorize('view', $formSubmission);
+
         $formSubmission->seen = true;
         $formSubmission->save();
 
@@ -104,6 +111,8 @@ class FormSubmissionController extends Controller
 
     public function markUnseen(Request $request, FormSubmission $formSubmission): RedirectResponse
     {
+        $this->authorize('view', $formSubmission);
+
         $formSubmission->seen = false;
         $formSubmission->save();
 

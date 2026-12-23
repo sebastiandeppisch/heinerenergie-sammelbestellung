@@ -57,9 +57,9 @@ test('the first registered user becomes admin of the default group', function ()
     expect($user->belongsToGroup($group))->toBeTrue();
     expect($user->isGroupAdmin($group))->toBeTrue();
 
-    $this->assertDatabaseHas('group_user', [
+    $this->assertDatabaseHas('group_user_roles', [
         'group_id' => $group->id,
         'user_id' => $user->id,
-        'is_admin' => true,
+        'role' => 'admin',
     ]);
 });

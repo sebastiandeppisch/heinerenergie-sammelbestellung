@@ -35,9 +35,7 @@ class UserPolicy
     public function create(User $user): bool
     {
         // TODO this should be handled via group context
-        return $user->groups()
-            ->wherePivot('is_admin', true)
-            ->exists();
+        return $user->administeredGroups()->exists();
     }
 
     public function update(User $user, User $model): bool

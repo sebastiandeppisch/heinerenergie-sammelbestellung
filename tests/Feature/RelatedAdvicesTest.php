@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\GroupRole;
 use App\Models\Advice;
 use App\Models\AdviceStatus;
 use App\Models\Group;
@@ -13,6 +14,7 @@ test('related advices with same email list advisor, status and group and mark wh
     $user = User::factory()->create();
     $colleague = User::factory()->create(['first_name' => 'Erika', 'last_name' => 'Muster']);
     $ownGroup = Group::create(['name' => 'Own Group', 'description' => 'Own']);
+    $ownGroup->addMember($user, GroupRole::ADVISOR);
     $otherGroup = Group::create(['name' => 'Other Group', 'description' => 'Other']);
     $status = AdviceStatus::factory()->create(['name' => 'In Bearbeitung', 'group_id' => $ownGroup->id]);
 

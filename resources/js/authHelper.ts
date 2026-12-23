@@ -15,5 +15,9 @@ export const user = computed(() => {
 });
 export const email = computed(() => user.value?.email);
 export const isActingAsAdmin = computed(() => user.value !== null && user.value?.is_acting_as_admin);
+/** Roles of the current group, admins have all of them. */
+export function isActingWithRole(role: App.Enums.GroupRole): boolean {
+    return page.props.auth.roles?.includes(role) ?? false;
+}
 export const isActingAsGroupAdmin = computed<boolean>(() => page.props.userRole === 'group-admin');
 export const isActingAsSystemAdmin = computed<boolean>(() => page.props.userRole === 'system-admin');

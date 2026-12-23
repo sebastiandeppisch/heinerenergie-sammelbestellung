@@ -2,6 +2,7 @@
 
 use App\Data\SubmissionFieldData;
 use App\Enums\FieldType;
+use App\Enums\GroupRole;
 use App\Models\Advice;
 use App\Models\FormDefinition;
 use App\Models\FormField;
@@ -289,7 +290,7 @@ test('form submit is rate limited', function (): void {
     $response->assertStatus(429);
 });
 
-test('images of a submission are served to members of its group and to advisors of its advice only', function (): void {
+test('images of a submission are served to admins of its group and to advisors of its advice only', function (): void {
     Config::set('app.group_context', 'group');
     $formDefinition = FormDefinition::factory()->create();
     $formField = FormField::factory()->create([
@@ -303,24 +304,24 @@ test('images of a submission are served to members of its group and to advisors 
     $submission = FormSubmission::sole();
     $url = SubmissionFieldData::fromModel($submission->submissionFields()->sole())->value[0];
     $member = User::factory()->create(['is_admin' => false]);
-    $formDefinition->group->users()->attach($member);
+    $formDefinition->group->addMember($member, GroupRole::ADMIN);
     $advisor = User::factory()->create(['is_admin' => false]);
     $stranger = User::factory()->create(['is_admin' => false]);
 
     expect($url)->toContain('/form-images/'.$submission->uuid.'/');
     $this->get($url)->assertRedirect(route('login'));
     $otherGroup = Group::factory()->create();
-    $otherGroup->users()->attach($stranger);
+    $otherGroup->addMember($stranger, GroupRole::ADVISOR);
     app(SessionService::class)->actAsGroup($otherGroup);
     $this->actingAs($stranger)->get($url)->assertNotFound();
 
-    app(SessionService::class)->actAsGroup($formDefinition->group);
+    app(SessionService::class)->actAsGroup($formDefinition->group, true);
     $this->actingAs($member)->get($url)->assertOk()->assertHeader('Content-Type', 'image/jpeg');
     $this->get($url.'?w=400')->assertOk();
 
     $advice = Advice::factory()->create(['advisor_id' => $advisor->id]);
     $submission->update(['advice_id' => $advice->id]);
-    $otherGroup->users()->attach($advisor);
+    $otherGroup->addMember($advisor, GroupRole::ADVISOR);
     app(SessionService::class)->actAsGroup($otherGroup);
     $this->actingAs($advisor)->get($url)->assertOk();
 });

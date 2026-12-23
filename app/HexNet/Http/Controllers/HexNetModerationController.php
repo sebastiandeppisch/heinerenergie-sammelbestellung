@@ -17,7 +17,7 @@ use Inertia\Response;
 
 /**
  * The page behind a button in the mail about a new stepping stone. Opening it changes nothing, only the confirmation
- * does. Expired or invalid links and admins who lost their role end up at the point in the backend.
+ * does. Expired or invalid links and people who lost their role end up at the point in the backend.
  */
 class HexNetModerationController extends Controller
 {
@@ -80,7 +80,7 @@ class HexNetModerationController extends Controller
         }
 
         if (! $this->moderation->allows($hexNet, $mapPoint, $admin)) {
-            return $fallback->with('info', 'Du bist nicht mehr Admin dieser Kampagne.');
+            return $fallback->with('info', 'Du darfst diese Kampagne nicht mehr moderieren.');
         }
 
         return [$hexNet, $mapPoint, $moderationAction];

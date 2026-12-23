@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\GroupRole;
 use App\Models\Group;
 use App\Models\User;
 use App\Services\SessionService;
@@ -40,12 +41,12 @@ test('active user can log in', function (): void {
 test('group admin can deactivate a user', function (): void {
     $admin = User::factory()->create();
     $group = Group::factory()->create();
-    $group->users()->attach($admin, ['is_admin' => true]);
+    $group->addMember($admin, GroupRole::ADMIN);
     app(SessionService::class)->actAsGroup($group, true);
     $this->actingAs($admin);
 
     $user = User::factory()->create(['is_active' => true]);
-    $group->users()->attach($user, ['is_admin' => false]);
+    $group->addMember($user, GroupRole::ADVISOR);
 
     $this->put(route('users.update', $user), ['is_active' => false]);
 
@@ -55,12 +56,12 @@ test('group admin can deactivate a user', function (): void {
 test('group admin can reactivate a user', function (): void {
     $admin = User::factory()->create();
     $group = Group::factory()->create();
-    $group->users()->attach($admin, ['is_admin' => true]);
+    $group->addMember($admin, GroupRole::ADMIN);
     app(SessionService::class)->actAsGroup($group, true);
     $this->actingAs($admin);
 
     $user = User::factory()->create(['is_active' => false]);
-    $group->users()->attach($user, ['is_admin' => false]);
+    $group->addMember($user, GroupRole::ADVISOR);
 
     $this->put(route('users.update', $user), ['is_active' => true]);
 

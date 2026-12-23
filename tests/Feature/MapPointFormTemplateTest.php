@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\FieldType;
+use App\Enums\GroupRole;
 use App\Models\FormDefinition;
 use App\Models\Group;
 use App\Models\MapPoint;
@@ -21,7 +22,7 @@ beforeEach(function (): void {
 function templateGroupAdmin(Group $group): User
 {
     $admin = User::factory()->create(['is_admin' => false]);
-    $group->users()->attach($admin, ['is_admin' => true]);
+    $group->addMember($admin, GroupRole::ADMIN);
     app(SessionService::class)->actAsGroup($group, true);
 
     return $admin;

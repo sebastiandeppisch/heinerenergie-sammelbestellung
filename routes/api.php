@@ -30,7 +30,7 @@ use Illuminate\Support\Facades\Route;
 |
 */
 
-Route::middleware('auth')->group(function (): void {
+Route::middleware(['auth', 'internal'])->group(function (): void {
     Route::get('kpi/status-distribution', [KpiController::class, 'statusDistribution'])->name('api.kpi.status-distribution');
     Route::get('kpi/monthly-count', [KpiController::class, 'monthlyCount'])->name('api.kpi.monthly-count');
     Route::get('kpi/current-status-distribution', [KpiController::class, 'currentStatusDistribution'])->name('api.kpi.current-status-distribution');

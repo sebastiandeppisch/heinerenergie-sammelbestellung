@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Enums\GroupRole;
 use App\Events\Advice\InitiativeTransferEvent;
 use App\Events\Advice\PersonDataChangedEvent;
 use App\Events\Advice\StatusChangedEvent;
@@ -24,7 +25,7 @@ beforeEach(function (): void {
 
     $this->group = Group::factory()->create(['name' => 'Test Initiative']);
 
-    $this->group->users()->attach($this->user, ['is_admin' => true]);
+    $this->group->addMember($this->user, GroupRole::ADMIN);
 
     $this->status1 = $this->group->ownStatuses()->create(['name' => 'Initial']);
     $this->status2 = $this->group->ownStatuses()->create(['name' => 'In Progress']);

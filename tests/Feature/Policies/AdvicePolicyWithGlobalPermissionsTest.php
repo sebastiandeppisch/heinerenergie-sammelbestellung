@@ -6,6 +6,7 @@ namespace Tests\Feature\Policies;
 
 use App\Context\GlobalGroupContext;
 use App\Context\GroupContextContract;
+use App\Enums\GroupRole;
 use App\Models\Advice;
 use App\Models\Group;
 use App\Models\User;
@@ -24,15 +25,15 @@ beforeEach(function (): void {
 
     // Create an initiative admin
     $this->initiativeAdmin = User::factory()->create();
-    $this->initiative->users()->attach($this->initiativeAdmin, ['is_admin' => true]);
+    $this->initiative->addMember($this->initiativeAdmin, GroupRole::ADMIN);
 
     // Create an advisor in the initiative
     $this->advisor = User::factory()->create();
-    $this->initiative->users()->attach($this->advisor, ['is_admin' => false]);
+    $this->initiative->addMember($this->advisor, GroupRole::ADVISOR);
 
     // Create an advisor in another initiative
     $this->otherInitiativeAdvisor = User::factory()->create();
-    $this->otherInitiative->users()->attach($this->otherInitiativeAdvisor, ['is_admin' => false]);
+    $this->otherInitiative->addMember($this->otherInitiativeAdvisor, GroupRole::ADVISOR);
 
     // Create an advice in the initiative
     $this->advice = Advice::factory()->create([
@@ -92,7 +93,7 @@ test('advisor can update their own advice', function (): void {
 
 test('advisor cannot update other advisors advice in same initiative', function (): void {
     $otherAdvisor = User::factory()->create();
-    $this->initiative->users()->attach($otherAdvisor, ['is_admin' => false]);
+    $this->initiative->addMember($otherAdvisor, GroupRole::ADVISOR);
 
     $otherAdvice = Advice::factory()->create([
         'group_id' => $this->initiative->id,

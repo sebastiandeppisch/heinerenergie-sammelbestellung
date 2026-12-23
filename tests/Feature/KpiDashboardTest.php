@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\AdviceStatusResult;
+use App\Enums\GroupRole;
 use App\Models\Advice;
 use App\Models\AdviceStatus;
 use App\Models\Group;
@@ -13,6 +14,7 @@ uses(RefreshDatabase::class);
 beforeEach(function (): void {
     $this->user = User::factory()->create();
     $this->group = Group::factory()->create();
+    $this->group->addMember($this->user, GroupRole::ADVISOR);
     app(SessionService::class)->actAsGroup($this->group);
 });
 

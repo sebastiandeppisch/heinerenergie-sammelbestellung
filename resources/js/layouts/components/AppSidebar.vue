@@ -28,6 +28,7 @@ const mainNavItems: NavItem[] = [
     {
         title: 'Beratungen',
         icon: User,
+        anyGroupRole: ['advisor'],
         children: [
             {
                 title: 'Tabelle',
@@ -62,7 +63,7 @@ const mainNavItems: NavItem[] = [
     {
         title: 'Formulare',
         icon: FileText,
-        role: 'group-admin',
+        anyGroupRole: ['advisor', 'mapper'],
         children: [
             {
                 title: 'Formular-Verwaltung',
@@ -79,11 +80,11 @@ const mainNavItems: NavItem[] = [
     {
         title: 'Kartenpunkte',
         icon: Map,
+        anyGroupRole: ['mapper'],
         children: [
             {
                 title: 'Tabelle',
                 href: '/mappoints',
-                role: 'group-admin',
                 icon: Table,
             },
             {
@@ -97,7 +98,7 @@ const mainNavItems: NavItem[] = [
         title: 'Kampagnen',
         href: '/hexnets',
         icon: Flower2,
-        role: 'group-admin',
+        anyGroupRole: ['mapper'],
     },
     {
         title: 'Einstellungen',

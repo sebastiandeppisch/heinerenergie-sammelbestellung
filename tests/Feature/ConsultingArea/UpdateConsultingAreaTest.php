@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\ConsultingArea;
 
+use App\Enums\GroupRole;
 use App\Models\Group;
 use App\Models\User;
 use App\Services\SessionService;
@@ -19,7 +20,7 @@ uses(RefreshDatabase::class);
 beforeEach(function (): void {
     $this->group = Group::factory()->create();
     $this->admin = User::factory()->create();
-    $this->group->users()->attach($this->admin, ['is_admin' => true]);
+    $this->group->addMember($this->admin, GroupRole::ADMIN);
 
     app(SessionService::class)->actWithoutSelectingGroup();
     Config::set('app.group_context', 'global');

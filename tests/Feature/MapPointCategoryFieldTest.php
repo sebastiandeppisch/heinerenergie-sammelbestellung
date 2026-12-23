@@ -3,6 +3,7 @@
 use App\Data\FormDefinitionData;
 use App\Enums\FieldType;
 use App\Enums\FormType;
+use App\Enums\GroupRole;
 use App\Models\FormDefinition;
 use App\Models\FormField;
 use App\Models\Group;
@@ -20,7 +21,7 @@ beforeEach(function (): void {
 function categoryFieldGroupAdmin(Group $group): User
 {
     $admin = User::factory()->create(['is_admin' => false]);
-    $group->users()->attach($admin, ['is_admin' => true]);
+    $group->addMember($admin, GroupRole::ADMIN);
     app(SessionService::class)->actAsGroup($group, true);
 
     return $admin;

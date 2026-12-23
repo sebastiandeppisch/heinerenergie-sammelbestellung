@@ -266,7 +266,7 @@ export type GroupUserData = {
 id: string,
 name: string,
 email: string,
-is_admin: boolean,
+roles: App.Enums.GroupRole[],
 is_active: boolean,
 };
 export type ImageData = {
@@ -605,6 +605,7 @@ export type Aggregation = 'day' | 'week' | 'month' | 'quarter';
 export type FieldType = 'text' | 'textarea' | 'number' | 'email' | 'phone' | 'select' | 'radio' | 'checkbox' | 'file' | 'image' | 'date' | 'geo_coordinate' | 'address';
 export type FormType = 0 | 1 | 2;
 export type GeocodingStatus = 'pending' | 'success' | 'not_found' | 'failed' | 'manual';
+export type GroupRole = 'admin' | 'advisor' | 'mapper';
 export type HouseType = 0 | 1 | 2;
 export type MapPointDeletedBy = 'person' | 'admin';
 export type MapPointSpreadsheetField = 'ignore' | 'id' | 'title' | 'description' | 'lat' | 'lng' | 'location' | 'category' | 'published' | 'field' | 'characteristic' | 'new_category_field';

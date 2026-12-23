@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\GroupRole;
 use App\Mail\MapPointEditLinks;
 use App\Models\Group;
 use App\Models\MapPoint;
@@ -92,7 +93,7 @@ test('the request page has no token and does not reveal the address', function (
 test('an admin changing the contact address invalidates the old link and sends one to the new address', function (): void {
     $oldToken = app(MapPointEditLinkService::class)->issue($this->point);
     $admin = User::factory()->create();
-    $this->point->group->users()->attach($admin, ['is_admin' => true]);
+    $this->point->group->addMember($admin, GroupRole::ADMIN);
     app(SessionService::class)->actAsGroup($this->point->group, true);
     $update = fn (string $email) => $this->actingAs($admin)->put(route('mappoints.update', $this->point), [
         'title' => $this->point->title,

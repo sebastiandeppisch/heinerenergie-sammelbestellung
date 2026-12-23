@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\GroupRole;
 use App\Models\Group;
 use App\Models\MapEmbed;
 use App\Models\MapPoint;
@@ -23,7 +24,7 @@ beforeEach(function (): void {
 function mapPointGroupAdmin(Group $group): User
 {
     $admin = User::factory()->create(['is_admin' => false]);
-    $group->users()->attach($admin, ['is_admin' => true]);
+    $group->addMember($admin, GroupRole::ADMIN);
     app(SessionService::class)->actAsGroup($group, true);
 
     return $admin;
@@ -193,7 +194,7 @@ test('a group admin cannot change map embeds of an ancestor group', function ():
 
 test('group members without admin rights cannot list map points', function (): void {
     $member = User::factory()->create(['is_admin' => false]);
-    $this->child->users()->attach($member, ['is_admin' => false]);
+    $this->child->addMember($member, GroupRole::ADVISOR);
     app(SessionService::class)->actAsGroup($this->child, false);
 
     $this->actingAs($member)
@@ -203,7 +204,7 @@ test('group members without admin rights cannot list map points', function (): v
 
 test('group members without admin rights cannot create map points', function (): void {
     $member = User::factory()->create(['is_admin' => false]);
-    $this->child->users()->attach($member, ['is_admin' => false]);
+    $this->child->addMember($member, GroupRole::ADVISOR);
     app(SessionService::class)->actAsGroup($this->child, false);
 
     $this->actingAs($member)

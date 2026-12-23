@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Database\Seeders;
 
+use App\Enums\GroupRole;
 use App\Enums\PublicConsent;
 use App\HexNet\Enums\HexNetStatus;
 use App\HexNet\HexNetDefaults;
@@ -147,7 +148,7 @@ class HexNetDemoSeeder extends Seeder
             return;
         }
 
-        $group->users()->syncWithoutDetaching([$admin->id => ['is_admin' => true]]);
+        $group->addMember($admin, GroupRole::ADMIN);
     }
 
     private function createPoints(HexNet $hexNet, Group $group, MapPointCategory $category, Polygon $polygon, int $count): void

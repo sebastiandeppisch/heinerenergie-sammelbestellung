@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\GroupRole;
 use App\Models\Advice;
 use App\Models\Group;
 use App\Models\User;
@@ -49,11 +50,11 @@ test('advisor access is group scoped', function (): void {
     $mainGroupAdvisor = User::factory()->create();
     $otherGroupAdvisor = User::factory()->create();
 
-    $this->mainGroup->users()->attach($mainGroupAdvisor->id);
-    $this->otherGroup->users()->attach($otherGroupAdvisor->id);
+    $this->mainGroup->addMember($mainGroupAdvisor, GroupRole::ADVISOR);
+    $this->otherGroup->addMember($otherGroupAdvisor, GroupRole::ADVISOR);
 
     // Make normal user member of main group
-    $this->mainGroup->users()->attach($this->normalUser->id);
+    $this->mainGroup->addMember($this->normalUser, GroupRole::ADVISOR);
 
     expect($mainGroupAdvisor->can('viewAny', Group::class))->toBeTrue()
         ->and($mainGroupAdvisor->can('view', $this->mainGroup))->toBeTrue()
@@ -81,8 +82,8 @@ test('user can see colleagues in same group', function (): void {
 
     $group = Group::factory()->create();
 
-    $group->users()->attach($colleague->id);
-    $group->users()->attach($this->normalUser->id);
+    $group->addMember($colleague, GroupRole::ADVISOR);
+    $group->addMember($this->normalUser, GroupRole::ADVISOR);
 
     expect($this->normalUser->can('view', $colleague))->toBeTrue();
 });

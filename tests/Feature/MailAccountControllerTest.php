@@ -3,6 +3,7 @@
 use App\Contracts\MailCredentialsRepository;
 use App\Contracts\MailServiceContract;
 use App\Data\MailCredentialsData;
+use App\Enums\GroupRole;
 use App\Models\Group;
 use App\Models\User;
 use App\Services\SessionService;
@@ -24,7 +25,7 @@ function loginWithEncKey(User $user, string $password = 'password123'): string
 }
 
 beforeEach(function (): void {
-    $this->user = User::factory()->create(['password' => bcrypt('password123')]);
+    $this->user = User::factory()->withRole(GroupRole::ADVISOR)->create(['password' => bcrypt('password123')]);
 
     $group = Group::create(['name' => 'Test Group', 'description' => '']);
     app(SessionService::class)->actAsGroup($group);

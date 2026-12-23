@@ -2,6 +2,7 @@
 
 use App\Actions\FetchCoordinateByAddress;
 use App\Actions\FetchCoordinateByFreeText;
+use App\Enums\GroupRole;
 use App\Jobs\AssignAdviceToGroupByAddress;
 use App\Jobs\AssignAdviceToGroupByZipcode;
 use App\Models\Advice;
@@ -192,8 +193,8 @@ test('advice is assigned to subgroup when main group already exists and address 
     $subGroupAdvisor = User::factory()->create([
         'coordinate' => $subGroup->consulting_area->getCenter(),
     ]);
-    $mainGroup->users()->attach($mainGroupAdvisor);
-    $subGroup->users()->attach($subGroupAdvisor);
+    $mainGroup->addMember($mainGroupAdvisor, GroupRole::ADVISOR);
+    $subGroup->addMember($subGroupAdvisor, GroupRole::ADVISOR);
 
     // Register the FetchCoordinateByAddress action to return coordinates inside the subgroup
 

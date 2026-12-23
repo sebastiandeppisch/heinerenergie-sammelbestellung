@@ -147,6 +147,7 @@ const allDone = computed(() => Object.values(props.checklist).every(Boolean));
         </PageHeader>
 
         <Stepper
+            v-if="steps.length > 1"
             :model-value="currentIndex + 1"
             :linear="false"
             class="mb-6 flex w-full items-start gap-2"
@@ -240,7 +241,9 @@ const allDone = computed(() => Object.values(props.checklist).every(Boolean));
                             <Label for="cta">Mitmach-Text</Label>
                             <Textarea id="cta" v-model="texts.cta_text" rows="5" />
                         </div>
-                        <div><Button type="submit" :disabled="texts.processing">Speichern & weiter</Button></div>
+                        <div>
+                            <Button type="submit" :disabled="texts.processing">{{ nextStep ? 'Speichern & weiter' : 'Speichern' }}</Button>
+                        </div>
                     </form>
                     <div class="rounded-lg border bg-white text-[13px] shadow-sm">
                         <div class="border-b p-4">

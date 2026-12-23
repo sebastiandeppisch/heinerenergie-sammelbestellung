@@ -9,6 +9,7 @@ use App\Data\StatusNameCountData;
 use App\Data\YearlyAdviceCountData;
 use App\Enums\Aggregation;
 use App\Http\Controllers\Controller;
+use App\Models\Advice;
 use App\Services\AdviceMonthlyCountService;
 use App\Services\AdviceStatusDistributionService;
 use App\Services\CurrentGroupService;
@@ -27,6 +28,8 @@ class KpiController extends Controller
         AdviceStatusDistributionService $service,
         CurrentGroupService $currentGroupService,
     ): array {
+        $this->authorize('viewAny', Advice::class);
+
         $validated = $request->validate([
             'from' => ['required', 'date'],
             'to' => ['nullable', 'date', 'after_or_equal:from'],
@@ -49,6 +52,8 @@ class KpiController extends Controller
         AdviceMonthlyCountService $service,
         CurrentGroupService $currentGroupService,
     ): array {
+        $this->authorize('viewAny', Advice::class);
+
         $validated = $request->validate([
             'years' => ['required', 'integer', 'min:1', 'max:5'],
         ]);
@@ -69,6 +74,8 @@ class KpiController extends Controller
         CurrentStatusDistributionService $service,
         CurrentGroupService $currentGroupService,
     ): array {
+        $this->authorize('viewAny', Advice::class);
+
         return $service->getDistribution(
             group: $currentGroupService->getGroup(),
         );

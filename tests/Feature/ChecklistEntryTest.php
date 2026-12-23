@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\FieldType;
+use App\Enums\GroupRole;
 use App\Models\Advice;
 use App\Models\ChecklistEntry;
 use App\Models\ChecklistEntryField;
@@ -18,7 +19,7 @@ uses(RefreshDatabase::class);
 beforeEach(function (): void {
     $this->advisor = User::factory()->create();
     $this->group = Group::factory()->create();
-    $this->group->users()->attach($this->advisor, ['is_admin' => true]);
+    $this->group->addMember($this->advisor, GroupRole::ADMIN);
     app(SessionService::class)->actAsGroup($this->group);
 
     $this->advice = Advice::factory()->create(['group_id' => $this->group->id, 'advisor_id' => $this->advisor->id]);

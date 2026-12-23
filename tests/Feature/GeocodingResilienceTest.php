@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Actions\FetchCoordinateByAddress;
 use App\Enums\AdviceType;
 use App\Enums\GeocodingStatus;
+use App\Enums\GroupRole;
 use App\Events\AdviceUpdated;
 use App\Exceptions\NominatimUnavailableException;
 use App\Jobs\CalculateCoordinatesForAdvice;
@@ -102,7 +103,7 @@ it('queues the geocoding instead of running it inside the request', function ():
 it('still notifies nearby advisors even though the lookup moved behind the response', function (): void {
     $this->withDefer();
 
-    $advisor = User::factory()->create([
+    $advisor = User::factory()->withRole(GroupRole::ADVISOR)->create([
         'lat' => 49.8728475,
         'lng' => 8.6510204,
         'advice_radius' => 50_000,

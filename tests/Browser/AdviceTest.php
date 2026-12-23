@@ -2,6 +2,7 @@
 
 use App\Contracts\NextcloudFileClientContract;
 use App\Enums\FieldType;
+use App\Enums\GroupRole;
 use App\Models\Advice;
 use App\Models\AdviceStatus;
 use App\Models\FormDefinitionToAdvice;
@@ -24,7 +25,7 @@ beforeEach(function (): void {
         'name' => 'Test Initiative',
         'nextcloud_search_path' => '/Beratungen',
     ]);
-    $this->group->users()->attach($this->user, ['is_admin' => true]);
+    $this->group->addMember($this->user, GroupRole::ADMIN);
     app(SessionService::class)->actAsGroup($this->group, true);
     $this->actingAs($this->user);
 });
@@ -43,7 +44,7 @@ test('advice no smoke & no js errors', function (): void {
 test('standard advisor can create a new advice', function (): void {
     $user = User::factory()->create();
     $group = Group::factory()->create(['name' => 'Test Initiative']);
-    $group->users()->attach($user, ['is_admin' => false]);
+    $group->addMember($user, GroupRole::ADVISOR);
     app(SessionService::class)->actAsGroup($group, false);
     $this->actingAs($user);
 
@@ -70,7 +71,7 @@ test('standard advisor can create a new advice', function (): void {
 test('admin advisor can create a new advice', function (): void {
     $user = User::factory()->create();
     $group = Group::factory()->create(['name' => 'Test Initiative']);
-    $group->users()->attach($user, ['is_admin' => true]);
+    $group->addMember($user, GroupRole::ADMIN);
     app(SessionService::class)->actAsGroup($group, true);
     $this->actingAs($user);
 

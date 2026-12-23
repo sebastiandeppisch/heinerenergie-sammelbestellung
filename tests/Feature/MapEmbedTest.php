@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\GroupRole;
 use App\Models\Group;
 use App\Models\MapEmbed;
 use App\Models\MapPointCategory;
@@ -40,7 +41,7 @@ test('group admin only sees map embeds of their group and its descendants', func
     Config::set('app.group_context', 'group');
 
     $groupAdmin = User::factory()->create(['is_admin' => false]);
-    $this->group->users()->attach($groupAdmin, ['is_admin' => true]);
+    $this->group->addMember($groupAdmin, GroupRole::ADMIN);
     app(SessionService::class)->actAsGroup($this->group, true);
 
     $childGroup = Group::factory()->create(['parent_id' => $this->group->id]);
@@ -208,7 +209,7 @@ test('group admin can create a map embed for their group', function (): void {
     Config::set('app.group_context', 'group');
 
     $groupAdmin = User::factory()->create(['is_admin' => false]);
-    $this->group->users()->attach($groupAdmin, ['is_admin' => true]);
+    $this->group->addMember($groupAdmin, GroupRole::ADMIN);
     app(SessionService::class)->actAsGroup($this->group, true);
 
     $category = MapPointCategory::factory()->for($this->group)->create();
@@ -233,7 +234,7 @@ test('group admin cannot create a map embed for a group they do not administer',
     Config::set('app.group_context', 'group');
 
     $groupAdmin = User::factory()->create(['is_admin' => false]);
-    $this->group->users()->attach($groupAdmin, ['is_admin' => true]);
+    $this->group->addMember($groupAdmin, GroupRole::ADMIN);
     app(SessionService::class)->actAsGroup($this->group, true);
 
     $otherGroup = Group::factory()->create();
@@ -258,7 +259,7 @@ test('group member without admin rights cannot create a map embed', function ():
     Config::set('app.group_context', 'group');
 
     $groupMember = User::factory()->create(['is_admin' => false]);
-    $this->group->users()->attach($groupMember, ['is_admin' => false]);
+    $this->group->addMember($groupMember, GroupRole::ADVISOR);
     app(SessionService::class)->actAsGroup($this->group, false);
 
     $category = MapPointCategory::factory()->create();

@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Traits;
 
+use App\Enums\GroupRole;
 use App\Models\Group;
 use App\Models\GroupUser;
+use App\Models\GroupUserRole;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
-use Illuminate\Database\Eloquent\Relations\Pivot;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Collection;
 
 trait HasGroups
@@ -21,7 +23,6 @@ trait HasGroups
     public function groups(): BelongsToMany
     {
         return $this->belongsToMany(Group::class)
-            ->withPivot('is_admin')
             ->using(GroupUser::class)
             ->withTimestamps();
     }
@@ -29,13 +30,37 @@ trait HasGroups
     /**
      * Get all groups where this user is an admin
      *
-     * @return BelongsToMany<Group, $this, Pivot>
+     * @return BelongsToMany<Group, $this, GroupUserRole>
      */
     public function administeredGroups(): BelongsToMany
     {
-        return $this->belongsToMany(Group::class)
-            ->wherePivot('is_admin', true)
-            ->withTimestamps();
+        return $this->belongsToMany(Group::class, 'group_user_roles')
+            ->wherePivot('role', GroupRole::ADMIN->value)
+            ->using(GroupUserRole::class);
+    }
+
+    /**
+     * @return HasMany<GroupUserRole, $this>
+     */
+    public function groupRoles(): HasMany
+    {
+        return $this->hasMany(GroupUserRole::class);
+    }
+
+    /**
+     * Whether the user has the role in this very group, stored or included in admin.
+     */
+    public function hasRoleIn(Group $group, GroupRole $role): bool
+    {
+        return $this->groupRoles()->where('group_id', $group->id)->whereIn('role', $role->grantedBy())->exists();
+    }
+
+    /**
+     * Only members of a group and system admins may enter the internal area.
+     */
+    public function isInternal(): bool
+    {
+        return $this->isGlobalAdmin() || $this->groups()->exists();
     }
 
     /**

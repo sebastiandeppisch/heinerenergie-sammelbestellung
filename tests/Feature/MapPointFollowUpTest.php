@@ -2,6 +2,7 @@
 
 use App\Data\FormDefinitionData;
 use App\Enums\FieldType;
+use App\Enums\GroupRole;
 use App\Enums\MapPointTargetMode;
 use App\Enums\PublicConsent;
 use App\Mail\FormSubmissionConfirmation;
@@ -122,7 +123,7 @@ function followUpImagePaths(MapPoint $mapPoint, FormField $field): array
 function followUpAdmin(Group $group, bool $globalContext = true): User
 {
     $admin = User::factory()->create();
-    $group->users()->attach($admin, ['is_admin' => true]);
+    $group->addMember($admin, GroupRole::ADMIN);
     app(SessionService::class)->actAsGroup($group, true);
 
     if ($globalContext) {

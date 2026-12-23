@@ -1,6 +1,7 @@
 <?php
 
 use App\Contracts\NextcloudFileClientContract;
+use App\Enums\GroupRole;
 use App\Models\Advice;
 use App\Models\Group;
 use App\Models\User;
@@ -16,7 +17,7 @@ uses(RefreshDatabase::class);
 beforeEach(function (): void {
     $this->user = User::factory()->create();
     $this->group = Group::factory()->create(['nextcloud_search_path' => '/Beratungen']);
-    $this->group->users()->attach($this->user->id, ['is_admin' => true]);
+    $this->group->addMember($this->user, GroupRole::ADMIN);
     app(SessionService::class)->actAsGroup($this->group, true);
 
     $this->advice = Advice::factory()->create([

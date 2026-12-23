@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Database\Seeders;
 
+use App\Enums\GroupRole;
 use App\Models\Group;
 use App\Models\User;
 use Illuminate\Database\Seeder;
@@ -38,7 +39,7 @@ class AdminSeeder extends Seeder
         $group = Group::first();
 
         if ($group instanceof Group) {
-            $user->groups()->syncWithoutDetaching([$group->id => ['is_admin' => true]]);
+            $group->addMember($user, GroupRole::ADMIN);
         }
 
         $this->command?->info('Systemadmin '.$user->email.' angelegt.');

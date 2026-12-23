@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isActingWithRole } from '@/authHelper';
 import HexNetLogo from '@/components/HexNet/HexNetLogo.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { Badge } from '@/shadcn/components/ui/badge';
@@ -36,7 +37,7 @@ function destroy() {
     <div class="mx-auto w-full max-w-6xl space-y-8">
         <PageHeader title="Kampagnen" description="Starte eine Mitmach-Kampagne auf Basis eurer Kartenpunkte und verfolge den Spielstand" />
 
-        <section>
+        <section v-if="isActingWithRole('admin')">
             <h2 class="mb-3 text-sm font-semibold tracking-wide text-muted-foreground uppercase">Neue Kampagne starten</h2>
             <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 <Card class="flex flex-col" data-test="hexnet-template">
@@ -104,7 +105,13 @@ function destroy() {
                                         >
                                             <Edit class="h-4 w-4" />
                                         </Button>
-                                        <Button variant="destructive" size="sm" title="Löschen" @click="toDelete = hexNet">
+                                        <Button
+                                            v-if="isActingWithRole('admin')"
+                                            variant="destructive"
+                                            size="sm"
+                                            title="Löschen"
+                                            @click="toDelete = hexNet"
+                                        >
                                             <Trash2 class="h-4 w-4" />
                                         </Button>
                                     </div>

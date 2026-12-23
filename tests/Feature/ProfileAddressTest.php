@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\GroupRole;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
@@ -11,7 +12,7 @@ beforeEach(function (): void {
     // refresh(), because the factory does not set every column and
     // Model::shouldBeStrict throws when UserData reads one that was never
     // loaded. The session guard hands out a complete row in production.
-    $this->user = User::factory()->create()->refresh();
+    $this->user = User::factory()->withRole(GroupRole::ADVISOR)->create()->refresh();
 });
 
 it('saves the address together with the position the client resolved', function (): void {

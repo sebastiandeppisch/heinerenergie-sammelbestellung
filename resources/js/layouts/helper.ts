@@ -13,5 +13,7 @@ export interface NavItem {
     icon?: Component;
     isActive?: boolean;
     role?: 'group-admin' | 'system-admin';
+    /** Shown to people with at least one of these roles in the current group. */
+    anyGroupRole?: App.Enums.GroupRole[];
     children?: NavItem[];
 }

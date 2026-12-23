@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Context;
 
 use App\Context\GroupContext;
+use App\Enums\GroupRole;
 use App\Models\Group;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -74,7 +75,7 @@ test('normal user has no access without group membership', function (): void {
 
 test('group admin has access to group and subgroups', function (): void {
     // Make normal user admin of main group
-    $this->mainGroup->users()->attach($this->normalUser->id, ['is_admin' => true]);
+    $this->mainGroup->addMember($this->normalUser, GroupRole::ADMIN);
 
     $context = new GroupContext($this->mainGroup, false, $this->normalUser, true);
 
@@ -89,7 +90,7 @@ test('group admin has access to group and subgroups', function (): void {
 
 test('temporary group admin has scoped access', function (): void {
     // Make normal user member of main group
-    $this->mainGroup->users()->attach($this->normalUser->id, ['is_admin' => false]);
+    $this->mainGroup->addMember($this->normalUser, GroupRole::ADVISOR);
 
     $context = new GroupContext($this->mainGroup, false, $this->normalUser, true);
 
@@ -105,7 +106,7 @@ test('temporary group admin has scoped access', function (): void {
 
 test('admin of sub group cannot access parent groups', function (): void {
     // Make normal user admin of sub group only
-    $this->subGroup->users()->attach($this->normalUser->id, ['is_admin' => true]);
+    $this->subGroup->addMember($this->normalUser, GroupRole::ADMIN);
 
     $context = new GroupContext($this->subGroup, false, $this->normalUser, true);
 
@@ -120,8 +121,8 @@ test('admin of sub group cannot access parent groups', function (): void {
 
 test('user with multiple group memberships has correct access', function (): void {
     // Make user member of multiple groups with different roles
-    $this->mainGroup->users()->attach($this->normalUser->id, ['is_admin' => false]);
-    $this->otherGroup->users()->attach($this->normalUser->id, ['is_admin' => true]);
+    $this->mainGroup->addMember($this->normalUser, GroupRole::ADVISOR);
+    $this->otherGroup->addMember($this->normalUser, GroupRole::ADMIN);
 
     $context = new GroupContext($this->mainGroup, false, $this->normalUser);
 
@@ -159,8 +160,8 @@ test('user with multiple group memberships has correct access', function (): voi
 
 test('temporary admin access works independently for different groups', function (): void {
     // Make user member of both groups
-    $this->mainGroup->users()->attach($this->normalUser->id, ['is_admin' => false]);
-    $this->otherGroup->users()->attach($this->normalUser->id, ['is_admin' => false]);
+    $this->mainGroup->addMember($this->normalUser, GroupRole::ADVISOR);
+    $this->otherGroup->addMember($this->normalUser, GroupRole::ADVISOR);
 
     // Set up context with main group and admin rights
     $context1 = new GroupContext($this->mainGroup, false, $this->normalUser, true);
@@ -184,7 +185,7 @@ test('access is denied for null user', function (): void {
 
 test('admin of parent group has access to child group', function (): void {
     // Make user admin of main group
-    $this->mainGroup->users()->attach($this->normalUser->id, ['is_admin' => true]);
+    $this->mainGroup->addMember($this->normalUser, GroupRole::ADMIN);
 
     $context = new GroupContext($this->mainGroup, false, $this->normalUser, true);
 

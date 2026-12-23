@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\GroupRole;
 use App\Models\Group;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -10,7 +11,7 @@ beforeEach(function (): void {
     $this->user = User::factory()->create();
     $this->group = Group::factory()->create();
     $this->admin = User::factory()->create(['is_admin' => true]);
-    $this->group->users()->attach($this->admin, ['is_admin' => true]);
+    $this->group->addMember($this->admin, GroupRole::ADMIN);
 });
 
 test('system admin can change password of other users', function (): void {

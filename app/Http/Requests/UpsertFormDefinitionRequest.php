@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Http\Requests;
 
-use App\Context\GroupContextContract;
 use App\Enums\FieldType;
 use App\Enums\FormType;
 use App\Enums\MapPointTargetMode;
@@ -19,6 +18,7 @@ use App\Rules\MappedFormFieldMustBeRequired;
 use App\Services\MapPointFieldService;
 use App\Services\MapPointFollowUpService;
 use Closure;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Arr;
@@ -31,35 +31,34 @@ class UpsertFormDefinitionRequest extends FormRequest
     private const array CREATE_ONLY_MAPPINGS = ['title_field_id', 'description_field_id', 'coordinate_field_id', 'contact_email_field_id', 'contact_enabled_field_id', 'location_field_id', 'subcategory_field_id', 'subcategory_options', 'subcategory_options.*.option_value', 'subcategory_options.*.category_id'];
 
     /**
-     * Forms belong to an initiative, so only its admins may change them, and only admins of the target
-     * initiative may move a form there. Fields of a map point category or characteristic follow the rights on the category.
+     * Both the stored form and the submitted one must be allowed, so nobody adds or removes a target of an area they
+     * are not responsible for or moves a form to a foreign initiative.
      */
     public function authorize(): bool
     {
         $existing = $this->route('form_definition');
 
-        if ($existing instanceof FormDefinition && $existing->type === FormType::MapPointFields) {
-            $category = $existing->mapPointFieldsCategory();
-
-            return $category !== null && $this->user()->can('update', $category);
+        if ($existing instanceof FormDefinition && ! $this->user()->can('update', $existing)) {
+            return false;
         }
 
-        if ($existing instanceof FormDefinition && ! $this->isGroupAdmin($existing->group)) {
-            return false;
+        if ($existing instanceof FormDefinition && $existing->type === FormType::MapPointFields) {
+            return true;
         }
 
         // An unknown initiative is rejected by the validation rules with a readable message.
         $targetGroup = Group::where('uuid', $this->input('group_id'))->first();
 
-        return $targetGroup === null || $this->isGroupAdmin($targetGroup);
+        $requiredRoles = FormDefinition::rolesForTargets($this->boolean('advice_mapping.enabled'), $this->isMapPointMappingEnabled());
+
+        return $targetGroup === null
+            || $this->user()->can('saveInGroup', [FormDefinition::class, $targetGroup, $requiredRoles]);
     }
 
-    private function isGroupAdmin(Group $group): bool
+    #[Override]
+    protected function failedAuthorization(): never
     {
-        $groupContext = app(GroupContextContract::class);
-
-        return $groupContext->isActingAsSystemAdmin($this->user())
-            || $groupContext->isActingAsTransitiveAdmin($this->user(), $group);
+        throw new AuthorizationException('Ein Formular für Beratungen braucht die Rolle Beratung, eines für Kartenpunkte die Rolle Karte. Formulare ohne Ziel und Checklisten verwalten die Admins der Initiative.');
     }
 
     /**

@@ -35,9 +35,12 @@ class FormDefinitionController extends Controller
     /**
      * Display a listing of the form definitions.
      */
-    public function index(GroupContextContract $groupContext, MapPointVisibilityService $visibility): Response
+    public function index(Request $request, GroupContextContract $groupContext, MapPointVisibilityService $visibility): Response
     {
-        $query = FormDefinition::with(['fields', 'fields.options', 'group', 'adviceCreator', 'mapPointCreator']);
+        $this->authorize('viewAny', FormDefinition::class);
+
+        $query = FormDefinition::with(['fields', 'fields.options', 'group', 'adviceCreator', 'mapPointCreator'])
+            ->manageableWithRoles($groupContext->rolesInCurrentGroup($request->user()));
 
         if ($groupContext->getCurrentGroup() !== null) {
             $query = $query->where('group_id', $groupContext->getCurrentGroup()->id);
@@ -76,6 +79,8 @@ class FormDefinitionController extends Controller
      */
     public function create(Request $request, GroupContextContract $groupContext): Response
     {
+        $this->authorize('create', FormDefinition::class);
+
         $groups = Group::all()->map(fn (Group $group): array => [
             'id' => $group->uuid,
             'name' => $group->name,
@@ -110,6 +115,8 @@ class FormDefinitionController extends Controller
      */
     public function edit(FormDefinition $formDefinition): Response
     {
+        $this->authorize('update', $formDefinition);
+
         $formDefinition->load('fields.options', 'mapPointCreator.followUpFormDefinition', 'adviceCreator.firstNameField', 'adviceCreator.lastNameField', 'adviceCreator.addressField', 'adviceCreator.emailField', 'adviceCreator.phoneField', 'adviceCreator.adviceTypeField', 'mapPointCreator.titleField', 'mapPointCreator.descriptionField', 'mapPointCreator.coordinateField', 'mapPointCreator.category', 'mapPointCreator.subcategoryField', 'mapPointCreator.subcategories.category', 'mapPointCreator.characteristicsField', 'mapPointCreator.characteristicMappings.characteristic', 'mapPointCreator.fieldMappings.targetField', 'mapPointCreator.fieldMappings.sourceField');
         $formDefinitionData = FormDefinitionData::fromModel($formDefinition);
 
@@ -120,10 +127,6 @@ class FormDefinitionController extends Controller
 
         $mapPointCategory = $formDefinition->type === FormType::MapPointFields ? $formDefinition->mapPointFieldsCategory() : null;
         $mapPointCharacteristic = $formDefinition->type === FormType::MapPointFields ? $formDefinition->mapPointCharacteristic : null;
-
-        if ($mapPointCategory !== null) {
-            $this->authorize('update', $mapPointCategory);
-        }
 
         return Inertia::render('FormBuilder/Edit', [
             'formDefinition' => $formDefinitionData,
@@ -245,6 +248,8 @@ class FormDefinitionController extends Controller
     {
         // Fields of a map point category are deleted together with the category.
         abort_if($formDefinition->type === FormType::MapPointFields, 404);
+
+        $this->authorize('delete', $formDefinition);
 
         $formDefinition->delete();
 

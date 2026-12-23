@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Data\UserData;
+use App\Enums\GroupRole;
 use App\Http\Context\SessionGroupContextFactory;
 use App\Http\Requests\ChangePasswordRequest;
 use App\Http\Requests\StoreUserRequest;
@@ -70,7 +71,7 @@ class UserController extends Controller
 
         $group = $this->sessionService->getCurrentGroup();
         if ($group !== null) {
-            $user->groups()->attach($group->id, ['is_admin' => false]);
+            $group->addMember($user, GroupRole::ADVISOR);
         }
 
         return redirect()->route('users.index')->with('success', 'Berater*in wurde erfolgreich erstellt');

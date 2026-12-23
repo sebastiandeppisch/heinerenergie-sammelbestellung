@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Context\GroupContextContract;
+use App\Enums\GroupRole;
 use App\Models\Group;
 use App\Models\MapPoint;
 use App\Models\MapPointCategory;
@@ -90,8 +91,7 @@ class MapPointVisibilityService
 
     public function isSelectableGroup(User $user, Group $group): bool
     {
-        return $this->groupContext->isActingAsSystemAdmin($user)
-            || $this->groupContext->isActingAsTransitiveAdmin($user, $group);
+        return $this->groupContext->isActingWithRole($user, $group, GroupRole::MAPPER);
     }
 
     /**

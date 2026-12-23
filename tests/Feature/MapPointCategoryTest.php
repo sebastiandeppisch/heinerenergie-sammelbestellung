@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\GroupRole;
 use App\Models\Group;
 use App\Models\MapEmbed;
 use App\Models\MapPoint;
@@ -45,7 +46,7 @@ test('group admin can create a category for their group', function (): void {
     Config::set('app.group_context', 'group');
 
     $groupAdmin = User::factory()->create(['is_admin' => false]);
-    $this->group->users()->attach($groupAdmin, ['is_admin' => true]);
+    $this->group->addMember($groupAdmin, GroupRole::ADMIN);
     app(SessionService::class)->actAsGroup($this->group, true);
 
     $response = $this->actingAs($groupAdmin)
@@ -63,7 +64,7 @@ test('group admin cannot create a category for a group they do not administer', 
     Config::set('app.group_context', 'group');
 
     $groupAdmin = User::factory()->create(['is_admin' => false]);
-    $this->group->users()->attach($groupAdmin, ['is_admin' => true]);
+    $this->group->addMember($groupAdmin, GroupRole::ADMIN);
     app(SessionService::class)->actAsGroup($this->group, true);
     $otherGroup = Group::factory()->create();
 
@@ -81,7 +82,7 @@ test('group member without admin rights cannot access categories', function (): 
     Config::set('app.group_context', 'group');
 
     $groupMember = User::factory()->create(['is_admin' => false]);
-    $this->group->users()->attach($groupMember, ['is_admin' => false]);
+    $this->group->addMember($groupMember, GroupRole::ADVISOR);
     app(SessionService::class)->actAsGroup($this->group, false);
 
     $response = $this->actingAs($groupMember)

@@ -5,10 +5,12 @@ declare(strict_types=1);
 use App\Actions\FetchCoordinateByAddress;
 use App\Actions\FetchCoordinateByFreeText;
 use App\Enums\GeocodingStatus;
+use App\Enums\GroupRole;
 use App\Exceptions\NominatimUnavailableException;
 use App\Jobs\PrefetchPostalCodePolygons;
 use App\Models\Advice;
 use App\Models\User;
+use App\Services\SessionService;
 use App\ValueObjects\Coordinate;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
@@ -16,7 +18,7 @@ use Illuminate\Support\Facades\Queue;
 uses(RefreshDatabase::class);
 
 beforeEach(function (): void {
-    $this->user = User::factory()->create();
+    $this->user = User::factory()->withRole(GroupRole::ADVISOR)->create();
 });
 
 it('resolves an address to coordinates', function (): void {
@@ -96,6 +98,8 @@ it('rejects a postal code that is not five digits', function (): void {
 });
 
 it('stores a pin placed by hand and stops further geocoding', function (): void {
+    app(SessionService::class)->actAsGroup($this->user->groups()->sole());
+
     $advice = Advice::factory()->withoutCoordinates()->create([
         'advisor_id' => $this->user->id,
         'geocoding_status' => GeocodingStatus::NOT_FOUND,

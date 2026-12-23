@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { isActingAsAdmin, isActingAsSystemAdmin } from '@/authHelper';
+import { isActingAsAdmin, isActingAsSystemAdmin, isActingWithRole } from '@/authHelper';
 import { type NavItem } from '@/layouts/helper';
 import {
     SidebarGroup,
@@ -36,6 +36,10 @@ const groupName = computed<string>(() => {
 });
 
 function showItem(item: NavItem): boolean {
+    if (item.anyGroupRole) {
+        return item.anyGroupRole.some(isActingWithRole);
+    }
+
     if (!item.role) {
         return true;
     }

@@ -7,12 +7,14 @@ namespace App\Http\Controllers;
 use App\Data\GroupData;
 use App\Data\GroupTreeItem;
 use App\Data\GroupUserData;
+use App\Enums\GroupRole;
 use App\Http\Requests\Group\StoreGroupRequest;
 use App\Http\Requests\Group\UpdateGroupRequest;
 use App\Http\Requests\UpdateGroupConsultingAreaRequest;
 use App\Http\Requests\UpdateGroupDashboardInfoRequest;
 use App\Http\Requests\UpdateGroupNewAdviceMailRequest;
 use App\Models\Group;
+use App\Models\GroupUserRole;
 use App\Models\User;
 use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Http\RedirectResponse;
@@ -29,14 +31,16 @@ class GroupController extends Controller
         // there is no authorization here, as its done in the methods themself or in the Request classes
     }
 
-    private function userToDTO(User $user): GroupUserData
+    /**
+     * @param  Collection<int, GroupRole>  $roles
+     */
+    private function userToDTO(User $user, Collection $roles): GroupUserData
     {
         return new GroupUserData(
             id: $user->uuid,
             name: $user->name,
             email: $user->email,
-            // @phpstan-ignore-next-line pivot is set by the belongsToMany query in show()
-            is_admin: $user->pivot->is_admin,
+            roles: $roles,
             is_active: $user->is_active,
         );
     }
@@ -137,12 +141,12 @@ class GroupController extends Controller
 
         $this->authorize('manageUsers', $group);
 
-        // belongsToMany sets $user->pivot to the pivot row for THIS group,
-        // so userToDTO reads the correct is_admin for the current group.
+        $rolesByUser = $group->userRoles()->get()->toBase()->groupBy('user_id');
+
         $groupUsers = $group->users()
             ->where('users.is_active', true)
             ->get()
-            ->map(fn (User $user): GroupUserData => $this->userToDTO($user));
+            ->map(fn (User $user): GroupUserData => $this->userToDTO($user, $rolesByUser->get($user->id, new Collection)->map(fn (GroupUserRole $userRole): GroupRole => $userRole->role)->values()));
 
         $allUsers = User::where('is_active', true)->get()->map(fn (User $user): array => [
             'id' => $user->uuid,

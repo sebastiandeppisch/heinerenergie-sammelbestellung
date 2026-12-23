@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\GroupRole;
 use App\Models\Group;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -11,7 +12,7 @@ uses(RefreshDatabase::class);
 beforeEach(function (): void {
     $this->admin = User::factory()->create();
     $this->group = Group::factory()->create();
-    $this->group->users()->attach($this->admin->id, ['is_admin' => true]);
+    $this->group->addMember($this->admin, GroupRole::ADMIN);
 
     Config::set('app.group_context', 'global');
 });
@@ -19,7 +20,8 @@ beforeEach(function (): void {
 test('inactive user does not appear in api/users lookup', function (): void {
     $active = User::factory()->create(['is_active' => true]);
     $inactive = User::factory()->create(['is_active' => false]);
-    $this->group->users()->attach([$active->id => ['is_admin' => false], $inactive->id => ['is_admin' => false]]);
+    $this->group->addMember($active, GroupRole::ADVISOR);
+    $this->group->addMember($inactive, GroupRole::ADVISOR);
 
     actingAs($this->admin)
         ->get('/api/users')
@@ -31,7 +33,8 @@ test('inactive user does not appear in api/users lookup', function (): void {
 test('inactive user does not appear in api/users withoutself lookup', function (): void {
     $active = User::factory()->create(['is_active' => true]);
     $inactive = User::factory()->create(['is_active' => false]);
-    $this->group->users()->attach([$active->id => ['is_admin' => false], $inactive->id => ['is_admin' => false]]);
+    $this->group->addMember($active, GroupRole::ADVISOR);
+    $this->group->addMember($inactive, GroupRole::ADVISOR);
 
     actingAs($this->admin)
         ->get('/api/users?withoutself=1')

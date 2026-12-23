@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\GroupRole;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\Group;
 use App\Models\User;
@@ -11,7 +12,7 @@ uses(RefreshDatabase::class);
 beforeEach(function (): void {
     $this->user = User::factory()->create(['is_admin' => true]);
     $this->group = Group::factory()->create(['name' => 'Test Initiative']);
-    $this->group->users()->attach($this->user, ['is_admin' => true]);
+    $this->group->addMember($this->user, GroupRole::ADMIN);
     app(SessionService::class)->actAsGroup($this->group);
     $this->actingAs($this->user);
 });
@@ -73,7 +74,7 @@ test('switching the role from the modal closes it and opens the intended page', 
 
 test('a user without any other role only sees the message and the back button', function (): void {
     $plainUser = User::factory()->create(['is_admin' => false]);
-    $this->group->users()->attach($plainUser, ['is_admin' => false]);
+    $this->group->addMember($plainUser, GroupRole::ADVISOR);
     $this->actingAs($plainUser);
     app(SessionService::class)->actAsGroup($this->group);
 

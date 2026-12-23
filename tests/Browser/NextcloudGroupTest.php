@@ -1,6 +1,7 @@
 <?php
 
 use App\Contracts\NextcloudUserClientContract;
+use App\Enums\GroupRole;
 use App\Models\Group;
 use App\Models\User;
 use App\Nextcloud\NextcloudUserClient;
@@ -48,7 +49,7 @@ beforeEach(function (): void {
         'name' => 'Test Initiative',
         'nextcloud_group_name' => NC_GROUP_NAME,
     ]);
-    $this->group->users()->attach($this->admin, ['is_admin' => true]);
+    $this->group->addMember($this->admin, GroupRole::ADMIN);
     app(SessionService::class)->actAsGroup($this->group, true);
     $this->actingAs($this->admin);
 });

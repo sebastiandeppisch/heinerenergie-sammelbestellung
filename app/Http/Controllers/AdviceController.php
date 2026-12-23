@@ -47,6 +47,8 @@ class AdviceController extends Controller
 
     public function index(SessionService $sessionService): Response
     {
+        $this->authorize('viewAny', Advice::class);
+
         $currentGroup = $sessionService->getCurrentGroup();
         $showGroupColumn = $sessionService->actsAsSystemAdmin()
             || ($sessionService->actsAsGroupAdmin() && $currentGroup !== null && ! $currentGroup->isLeaf());
@@ -233,6 +235,8 @@ class AdviceController extends Controller
 
     public function map(CurrentGroupService $currentGroupService): Response
     {
+        $this->authorize('viewAny', Advice::class);
+
         $user = Auth::user();
         $advices = app(AdviceService::class)->getAdvicesListForUser($user);
 

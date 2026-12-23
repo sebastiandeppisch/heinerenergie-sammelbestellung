@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\GroupRole;
 use App\HexNet\Enums\HexNetScoringMode;
 use App\HexNet\Enums\HexNetStatus;
 use App\HexNet\HexNetDefaults;
@@ -38,7 +39,7 @@ function hexNetColors(): array
 function hexNetGroupAdmin(Group $group): User
 {
     $user = User::factory()->create(['is_admin' => false]);
-    $group->users()->attach($user, ['is_admin' => true]);
+    $group->addMember($user, GroupRole::ADMIN);
     test()->actingAs($user);
     app(SessionService::class)->actAsGroup($group, true);
 

@@ -18,25 +18,21 @@ class GroupUserController extends Controller
      */
     public function store(StoreGroupUserRequest $request, Group $group): RedirectResponse
     {
-        $validated = $request->validated();
-
-        $group->users()->attach($validated['id'], [
-            'is_admin' => $request->isAdmin(),
-        ]);
+        $group->addMember(User::findOrFail($request->validated('id')), ...$request->roles());
 
         return back()->with('success', 'Berater:in wurde zur Initiative hinzugefügt');
     }
 
     /**
-     * Update a user's role in a group
+     * Update the roles of a user in a group
      */
     public function update(UpdateGroupUserRequest $request, Group $group, User $user): RedirectResponse
     {
-        $group->users()->updateExistingPivot($user->id, [
-            'is_admin' => $request->isAdmin(),
-        ]);
+        abort_unless($user->belongsToGroup($group), 404);
 
-        return back()->with('success', 'Rolle wurde gespeichert');
+        $group->setRoles($user, ...$request->roles());
+
+        return back()->with('success', 'Rollen wurden gespeichert');
     }
 
     /**

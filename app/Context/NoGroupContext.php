@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Context;
 
+use App\Enums\GroupRole;
 use App\Models\Group;
 use App\Models\User;
 
@@ -27,6 +28,11 @@ class NoGroupContext implements GroupContextContract
     }
 
     public function isActingAsDirectMember(User $user, Group $group): bool
+    {
+        return false;
+    }
+
+    public function isActingWithDirectRole(User $user, Group $group, GroupRole $role): bool
     {
         return false;
     }

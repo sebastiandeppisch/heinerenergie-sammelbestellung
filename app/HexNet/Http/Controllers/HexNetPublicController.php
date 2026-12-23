@@ -54,7 +54,7 @@ class HexNetPublicController extends Controller
     {
         $hexNet = HexNet::where('slug', $slug)->with('group')->firstOrFail();
 
-        abort_unless($hexNet->isActive() || $request->user()?->can('update', $hexNet), 404);
+        abort_unless($hexNet->isActive() || $request->user()?->can('updateContent', $hexNet), 404);
 
         return $hexNet;
     }

@@ -1,6 +1,7 @@
 <?php
 
 use App\Contracts\NextcloudFileClientContract;
+use App\Enums\GroupRole;
 use App\Models\Advice;
 use App\Models\Group;
 use App\Models\User;
@@ -24,7 +25,7 @@ beforeEach(function (): void {
         'name' => 'Test Initiative',
         'nextcloud_search_path' => '/Beratungen',
     ]);
-    $this->group->users()->attach($this->user, ['is_admin' => true]);
+    $this->group->addMember($this->user, GroupRole::ADMIN);
     app(SessionService::class)->actAsGroup($this->group, true);
     $this->actingAs($this->user);
 });

@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Http\Middleware;
 
+use App\Context\GroupContextContract;
 use App\Data\GroupBaseData;
 use App\Data\GroupData;
 use App\Data\UserData;
+use App\Enums\GroupRole;
 use App\Models\Group;
 use App\Services\CurrentGroupService;
 use App\Services\SessionService;
@@ -62,6 +64,7 @@ class HandleInertiaRequests extends Middleware
             'auth.user' => fn (): ?UserData => $this->getUserData($request),
             'auth.availableGroups' => fn () => $request->user()?->groups->map(fn (Group $group): GroupData => GroupData::fromModel($group)),
             'auth.currentGroup' => fn (): ?GroupBaseData => app(CurrentGroupService::class)->getGroup() ? GroupBaseData::fromModel(app(CurrentGroupService::class)->getGroup()) : null,
+            'auth.roles' => fn (): array => $this->getRoles($request),
             'theme' => $this->getThemeProps(...),
             'flashMessages' => $flashMessages,
             'authorizationError' => fn (): ?array => session('authorizationError'),
@@ -70,6 +73,18 @@ class HandleInertiaRequests extends Middleware
             'userRole' => $this->getUserRole(...),
             'version' => fn (): string => app(VersionService::class)->version(),
         ]);
+    }
+
+    /**
+     * The roles the user is acting with, so the pages can hide what the policies would deny.
+     *
+     * @return list<GroupRole>
+     */
+    private function getRoles(Request $request): array
+    {
+        $user = $request->user();
+
+        return $user === null ? [] : app(GroupContextContract::class)->rolesInCurrentGroup($user);
     }
 
     private function getUserRole(): string

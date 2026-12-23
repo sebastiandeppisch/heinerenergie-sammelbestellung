@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Requests;
 
-use App\Context\GroupContextContract;
+use App\Models\FormDefinition;
 use App\Models\Group;
 use App\Models\MapPointCategory;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -15,19 +15,18 @@ use Override;
 class StoreFormDefinitionFromTemplateRequest extends FormRequest
 {
     /**
-     * Forms belong to an initiative, so only its admins may create one there.
+     * The targets the template creates decide which roles are needed.
      */
     public function authorize(): bool
     {
         $group = Group::where('uuid', $this->input('group_id'))->first();
 
-        if ($group === null) {
-            return true;
-        }
+        $requiredRoles = FormDefinition::rolesForTargets(
+            $this->input('template_type') === 'advice',
+            $this->input('template_type') === 'map_point',
+        );
 
-        $groupContext = app(GroupContextContract::class);
-
-        return $groupContext->isActingAsSystemAdmin($this->user()) || $groupContext->isActingAsTransitiveAdmin($this->user(), $group);
+        return $group === null || $this->user()->can('saveInGroup', [FormDefinition::class, $group, $requiredRoles]);
     }
 
     /**

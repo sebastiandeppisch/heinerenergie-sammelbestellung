@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\GroupRole;
 use App\Models\Group;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -50,7 +51,7 @@ test('global admin can manage all groups', function (): void {
 
 test('initiative admin can manage their group and subgroups', function (): void {
     // Make normal user admin of main group
-    $this->mainGroup->users()->attach($this->normalUser->id, ['is_admin' => true]);
+    $this->mainGroup->addMember($this->normalUser, GroupRole::ADMIN);
 
     $mainGroupAdmin = $this->normalUser;
 
@@ -91,7 +92,7 @@ test('initiative admin can manage their group and subgroups', function (): void 
 
 test('subgroup admin cannot manage parent groups', function (): void {
     // Make normal user admin of sub group
-    $this->subGroup->users()->attach($this->normalUser->id, ['is_admin' => true]);
+    $this->subGroup->addMember($this->normalUser, GroupRole::ADMIN);
     $subGroupAdmin = $this->normalUser;
 
     // Can view groups in their hierarchy
@@ -122,7 +123,7 @@ test('subgroup admin cannot manage parent groups', function (): void {
 
 test('normal user can only view groups they belong to', function (): void {
     // Add user to sub group
-    $this->subGroup->users()->attach($this->normalUser->id, ['is_admin' => false]);
+    $this->subGroup->addMember($this->normalUser, GroupRole::ADVISOR);
 
     // Can view groups they belong to
     expect($this->normalUser->can('view', $this->subGroup))->toBeTrue();
@@ -145,7 +146,7 @@ test('normal user can only view groups they belong to', function (): void {
 
 test('group admin is also a regular member of the group', function (): void {
     // Make normal user admin of main group
-    $this->mainGroup->users()->attach($this->normalUser->id, ['is_admin' => true]);
+    $this->mainGroup->addMember($this->normalUser, GroupRole::ADMIN);
 
     // Check that the user belongs to the group
     expect($this->normalUser->belongsToGroup($this->mainGroup))->toBeTrue()

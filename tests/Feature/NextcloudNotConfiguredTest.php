@@ -1,6 +1,7 @@
 <?php
 
 use App\Contracts\NextcloudFileClientContract;
+use App\Enums\GroupRole;
 use App\Models\Advice;
 use App\Models\Group;
 use App\Models\User;
@@ -32,7 +33,7 @@ test('an advice route still works when nextcloud is not configured', function ()
 
     $user = User::factory()->create();
     $group = Group::factory()->create(['nextcloud_search_path' => '/Beratungen']);
-    $group->users()->attach($user->id, ['is_admin' => true]);
+    $group->addMember($user, GroupRole::ADMIN);
     app(SessionService::class)->actAsGroup($group, true);
 
     $advice = Advice::factory()->create([
@@ -54,7 +55,7 @@ test('advice show page hides the nextcloud files section when nextcloud is not c
 
     $user = User::factory()->create();
     $group = Group::factory()->create(['nextcloud_search_path' => '/Beratungen']);
-    $group->users()->attach($user->id, ['is_admin' => true]);
+    $group->addMember($user, GroupRole::ADMIN);
     app(SessionService::class)->actAsGroup($group, true);
 
     $advice = Advice::factory()->create([
@@ -78,7 +79,7 @@ test('advice show page shows the nextcloud files section when nextcloud is confi
 
     $user = User::factory()->create();
     $group = Group::factory()->create(['nextcloud_search_path' => '/Beratungen']);
-    $group->users()->attach($user->id, ['is_admin' => true]);
+    $group->addMember($user, GroupRole::ADMIN);
     app(SessionService::class)->actAsGroup($group, true);
 
     $advice = Advice::factory()->create([

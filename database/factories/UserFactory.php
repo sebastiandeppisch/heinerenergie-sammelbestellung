@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Database\Factories;
 
+use App\Enums\GroupRole;
+use App\Models\Group;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Carbon;
@@ -48,5 +50,12 @@ class UserFactory extends Factory
         return $this->state(fn (array $attributes): array => [
             'is_admin' => true,
         ]);
+    }
+
+    public function withRole(GroupRole $role, ?Group $group = null): static
+    {
+        return $this->afterCreating(function (User $user) use ($role, $group): void {
+            ($group ?? Group::factory()->create())->addMember($user, $role);
+        });
     }
 }

@@ -2,6 +2,7 @@
 
 use App\Data\MapPointData;
 use App\Enums\FieldType;
+use App\Enums\GroupRole;
 use App\Models\FormField;
 use App\Models\Group;
 use App\Models\MapEmbed;
@@ -20,7 +21,7 @@ beforeEach(function (): void {
 function fieldTestGroupAdmin(Group $group): User
 {
     $admin = User::factory()->create(['is_admin' => false]);
-    $group->users()->attach($admin, ['is_admin' => true]);
+    $group->addMember($admin, GroupRole::ADMIN);
     app(SessionService::class)->actAsGroup($group, true);
 
     return $admin;

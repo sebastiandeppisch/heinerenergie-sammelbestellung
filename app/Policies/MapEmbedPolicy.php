@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Policies;
 
+use App\Enums\GroupRole;
 use App\Models\MapEmbed;
 use App\Models\User;
 use App\Policies\Concerns\GroupContextHelper;
@@ -16,37 +17,26 @@ class MapEmbedPolicy
 
     public function viewAny(User $user): bool
     {
-        return $this->isGroupAdmin($user);
+        return $this->hasRoleInCurrentGroup($user, GroupRole::MAPPER);
     }
 
     public function view(User $user, MapEmbed $mapEmbed): bool
     {
-        return $this->isGroupAdmin($user);
+        return $this->hasRoleInCurrentGroup($user, GroupRole::MAPPER);
     }
 
     public function create(User $user): bool
     {
-        return $this->isGroupAdmin($user);
+        return $this->hasRoleInCurrentGroup($user, GroupRole::MAPPER);
     }
 
     public function update(User $user, MapEmbed $mapEmbed): bool
     {
-        return $this->groupContext->isActingAsTransitiveAdmin($user, $mapEmbed->group);
+        return $this->groupContext->isActingWithRole($user, $mapEmbed->group, GroupRole::MAPPER);
     }
 
     public function delete(User $user, MapEmbed $mapEmbed): bool
     {
-        return $this->groupContext->isActingAsTransitiveAdmin($user, $mapEmbed->group);
-    }
-
-    /**
-     * System admins are already granted access via `before()`. This covers admins of the
-     * currently active group (transitively, including admins of ancestor groups).
-     */
-    private function isGroupAdmin(User $user): bool
-    {
-        $currentGroup = $this->groupContext->getCurrentGroup();
-
-        return $currentGroup !== null && $this->groupContext->isActingAsTransitiveAdmin($user, $currentGroup);
+        return $this->groupContext->isActingWithRole($user, $mapEmbed->group, GroupRole::MAPPER);
     }
 }

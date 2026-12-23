@@ -1,6 +1,7 @@
 <?php
 
 use App\Contracts\NextcloudUserClientContract;
+use App\Enums\GroupRole;
 use App\Models\Group;
 use App\Models\User;
 use App\Nextcloud\Data\NextcloudUser;
@@ -27,7 +28,7 @@ beforeEach(function (): void {
         'name' => 'Test Initiative',
         'nextcloud_group_name' => 'TestGruppe',
     ]);
-    $this->group->users()->attach($this->admin, ['is_admin' => true]);
+    $this->group->addMember($this->admin, GroupRole::ADMIN);
     app(SessionService::class)->actAsGroup($this->group, true);
     $this->actingAs($this->admin);
 });
@@ -50,7 +51,7 @@ test('index returns nextcloudConfigured=false when group has no nextcloud_group_
 
 test('index: nc user matched with crm group member shows crm_is_group_member=true', function (): void {
     $crmUser = User::factory()->create(['email' => 'user@example.com']);
-    $this->group->users()->attach($crmUser, ['is_admin' => false]);
+    $this->group->addMember($crmUser, GroupRole::ADVISOR);
 
     $this->mock(NextcloudUserClientContract::class, function ($mock): void {
         $mock->shouldReceive('getGroupMembersWithDetails')
@@ -74,7 +75,7 @@ test('index: nc user matched with crm group member shows crm_is_group_member=tru
 test('index: nc user in crm but not in this group shows crm_is_group_member=false', function (): void {
     $otherGroup = Group::factory()->create();
     $crmUser = User::factory()->create(['email' => 'other@example.com']);
-    $otherGroup->users()->attach($crmUser, ['is_admin' => false]);
+    $otherGroup->addMember($crmUser, GroupRole::ADVISOR);
 
     $this->mock(NextcloudUserClientContract::class, function ($mock): void {
         $mock->shouldReceive('getGroupMembersWithDetails')
@@ -113,7 +114,7 @@ test('index: nc user not in crm shows crm_user=null', function (): void {
 
 test('index: crm group member not in nc appears with nc_id=null', function (): void {
     $crmUser = User::factory()->create(['email' => 'crm-only@example.com']);
-    $this->group->users()->attach($crmUser, ['is_admin' => false]);
+    $this->group->addMember($crmUser, GroupRole::ADVISOR);
 
     $this->mock(NextcloudUserClientContract::class, function ($mock): void {
         $mock->shouldReceive('getGroupMembersWithDetails')
@@ -134,7 +135,7 @@ test('index: crm group member not in nc appears with nc_id=null', function (): v
 
 test('index: combines nc users and crm-only members in one list', function (): void {
     $crmUser = User::factory()->create(['email' => 'crm-only@example.com']);
-    $this->group->users()->attach($crmUser, ['is_admin' => false]);
+    $this->group->addMember($crmUser, GroupRole::ADVISOR);
 
     $this->mock(NextcloudUserClientContract::class, function ($mock): void {
         $mock->shouldReceive('getGroupMembersWithDetails')
@@ -248,7 +249,7 @@ test('addToGroup fails when no crm user with that email exists', function (): vo
 
 test('addToGroup fails when crm user is already in group', function (): void {
     $crmUser = User::factory()->create(['email' => 'member@example.com']);
-    $this->group->users()->attach($crmUser, ['is_admin' => false]);
+    $this->group->addMember($crmUser, GroupRole::ADVISOR);
 
     $this->mock(NextcloudUserClientContract::class, function ($mock): void {
         $mock->shouldReceive('getUser')

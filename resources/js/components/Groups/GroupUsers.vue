@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import GroupRoleCheckboxes from '@/components/Groups/GroupRoleCheckboxes.vue';
+import { GROUP_ROLES, type GroupRole } from '@/lib/groupRoles';
 import { Badge } from '@/shadcn/components/ui/badge';
 import { Button } from '@/shadcn/components/ui/button';
-import { Checkbox } from '@/shadcn/components/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/shadcn/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shadcn/components/ui/select';
 import { Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableRow } from '@/shadcn/components/ui/table';
@@ -37,9 +38,10 @@ const props = defineProps<{
 // Dialog states
 const addDialogOpen = ref(false);
 const selectedUserId = ref<string | null>(null);
+const newUserRoles = ref<GroupRole[]>(['advisor']);
 const editDialogOpen = ref(false);
 const editUserId = ref<string | null>(null);
-const editIsAdmin = ref(false);
+const editRoles = ref<GroupRole[]>([]);
 const removeDialogOpen = ref(false);
 const removeUserId = ref<string | null>(null);
 const isMutating = ref(false);
@@ -56,9 +58,14 @@ function getLastName(name: string): string {
     return parts.length > 1 ? parts.slice(1).join(' ') : '';
 }
 
+function roleLabels(roles: GroupRole[]): string[] {
+    return GROUP_ROLES.filter((role) => roles.includes(role.value)).map((role) => role.label);
+}
+
 function closeAddDialog() {
     addDialogOpen.value = false;
     selectedUserId.value = null;
+    newUserRoles.value = ['advisor'];
 }
 
 function saveNewUser() {
@@ -71,7 +78,7 @@ function saveNewUser() {
     isMutating.value = true;
     router.post(
         route('groups.users.store', props.group.id),
-        { id: newUserId },
+        { id: newUserId, roles: newUserRoles.value },
         {
             preserveUrl: true,
             onSuccess: () => {
@@ -89,7 +96,7 @@ function openEditDialog(userId: string) {
     const user = props.groupUsers.find((u) => u.id === userId);
     if (user) {
         editUserId.value = userId;
-        editIsAdmin.value = user.is_admin;
+        editRoles.value = [...user.roles];
         editDialogOpen.value = true;
     }
 }
@@ -100,7 +107,7 @@ function saveEdit() {
     isMutating.value = true;
     router.put(
         route('groups.users.update', { group: props.group.id, user: editUserId.value }),
-        { is_admin: editIsAdmin.value },
+        { roles: editRoles.value },
         {
             onFinish: () => {
                 editDialogOpen.value = false;
@@ -146,8 +153,9 @@ const columns = columnHelper.columns([
         header: 'Nachname',
         cell: (info) => getLastName(info.getValue()),
     }),
-    columnHelper.accessor('is_admin', {
-        header: 'Admin',
+    columnHelper.accessor((user) => roleLabels(user.roles).join(', '), {
+        id: 'roles',
+        header: 'Rollen',
         enableSorting: true,
     }),
     columnHelper.display({
@@ -213,10 +221,17 @@ const availableUsers = computed(() => props.allUsers.filter((u) => !props.groupU
                             <template v-else-if="cell.column.id === 'lastName'">
                                 {{ getLastName(row.original.name) }}
                             </template>
-                            <template v-else-if="cell.column.id === 'is_admin'">
-                                <Badge :variant="row.original.is_admin ? 'default' : 'secondary'">
-                                    {{ row.original.is_admin ? 'Ja' : 'Nein' }}
-                                </Badge>
+                            <template v-else-if="cell.column.id === 'roles'">
+                                <div class="flex flex-wrap gap-1">
+                                    <Badge
+                                        v-for="label in roleLabels(row.original.roles)"
+                                        :key="label"
+                                        :variant="label === 'Admin' ? 'default' : 'secondary'"
+                                    >
+                                        {{ label }}
+                                    </Badge>
+                                    <span v-if="row.original.roles.length === 0" class="text-muted-foreground">Keine</span>
+                                </div>
                             </template>
                             <template v-else-if="cell.column.id === 'actions'">
                                 <div class="flex gap-1">
@@ -269,6 +284,7 @@ const availableUsers = computed(() => props.allUsers.filter((u) => !props.groupU
                         </SelectItem>
                     </SelectContent>
                 </Select>
+                <GroupRoleCheckboxes v-model="newUserRoles" />
                 <div class="flex justify-end gap-2 pt-4">
                     <Button variant="outline" @click="closeAddDialog" :disabled="isMutating">Abbrechen</Button>
                     <Button :disabled="!selectedUserId || isMutating" data-test="confirm-add" @click="saveNewUser">
@@ -286,12 +302,7 @@ const availableUsers = computed(() => props.allUsers.filter((u) => !props.groupU
                 <DialogTitle>Berater:in bearbeiten</DialogTitle>
             </DialogHeader>
             <div class="space-y-4">
-                <div class="flex items-center space-x-2">
-                    <Checkbox v-model="editIsAdmin" id="admin-checkbox" />
-                    <label for="admin-checkbox" class="text-sm leading-none font-medium peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
-                        Admin-Rechte
-                    </label>
-                </div>
+                <GroupRoleCheckboxes v-model="editRoles" />
                 <div class="flex justify-end gap-2 pt-4">
                     <Button variant="outline" @click="editDialogOpen = false" :disabled="isMutating">Abbrechen</Button>
                     <Button :disabled="isMutating" @click="saveEdit" data-test="save-edit">

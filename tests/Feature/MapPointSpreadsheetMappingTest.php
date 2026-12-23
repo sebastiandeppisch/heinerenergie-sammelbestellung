@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\FieldType;
+use App\Enums\GroupRole;
 use App\Enums\MapPointSpreadsheetField;
 use App\Models\Group;
 use App\Models\MapPointCategory;
@@ -22,7 +23,7 @@ beforeEach(function (): void {
 function actingAsMappingAdmin(TestCase $test, Group $group): void
 {
     $admin = User::factory()->create(['is_admin' => false]);
-    $group->users()->attach($admin, ['is_admin' => true]);
+    $group->addMember($admin, GroupRole::ADMIN);
     app(SessionService::class)->actAsGroup($group, true);
     $test->actingAs($admin);
 }
@@ -111,7 +112,7 @@ test('the import page only offers the mappings of the current group', function (
 
 test('group members without admin rights cannot save mappings', function (): void {
     $member = User::factory()->create(['is_admin' => false]);
-    $this->group->users()->attach($member, ['is_admin' => false]);
+    $this->group->addMember($member, GroupRole::ADVISOR);
     app(SessionService::class)->actAsGroup($this->group, false);
 
     $this->actingAs($member)

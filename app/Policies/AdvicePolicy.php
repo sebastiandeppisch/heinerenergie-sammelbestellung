@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Policies;
 
+use App\Enums\GroupRole;
 use App\Models\Advice;
 use App\Models\User;
 use App\Policies\Concerns\GroupContextHelper;
@@ -18,20 +19,12 @@ class AdvicePolicy
 
     public function viewAny(User $user): bool
     {
-        return true;
+        return $this->groupContext->isActingWithRoleAnywhere($user, GroupRole::ADVISOR);
     }
 
     public function view(User $user, Advice $advice): bool
     {
-        if ($advice->advisor_id === $user->id) {
-            return true;
-        }
-
-        if ($advice->shares_ids->contains($user->id)) {
-            return true;
-        }
-
-        return $this->groupContext->isActingAsTransitiveAdmin($user, $advice->group);
+        return $this->isAssigned($user, $advice) || $this->groupContext->isActingAsTransitiveAdmin($user, $advice->group);
     }
 
     public function viewDataProtected(User $user, Advice $advice): bool
@@ -40,7 +33,7 @@ class AdvicePolicy
         if ($advice->advisor_id !== null) {
             return $this->view($user, $advice);
         }
-        if ($this->groupContext->isActingAsTransitiveMemberOrAdmin($user, $advice->group)) {
+        if ($this->groupContext->isActingWithRole($user, $advice->group, GroupRole::ADVISOR)) {
             return true;
         }
 
@@ -49,25 +42,13 @@ class AdvicePolicy
 
     public function create(User $user): bool
     {
-        // everyone, even guests can create advices
-        return true;
+        // Guests create advices through the public forms, which do not ask this policy.
+        return $this->viewAny($user);
     }
 
     public function update(User $user, Advice $advice): bool
     {
-        if ($advice->advisor_id === $user->id) {
-            return true;
-        }
-
-        if ($advice->shares_ids->contains($user->id)) {
-            return true;
-        }
-
-        if ($this->groupContext->isActingAsTransitiveAdmin($user, $advice->group)) {
-            return true;
-        }
-
-        return false;
+        return $this->view($user, $advice);
     }
 
     public function delete(User $user, Advice $advice): bool
@@ -93,5 +74,17 @@ class AdvicePolicy
     public function unassign(User $user, Advice $advice): bool
     {
         return $this->update($user, $advice);
+    }
+
+    /**
+     * Advices are assigned and shared across groups, so the role may come from another group than the one of the advice.
+     */
+    private function isAssigned(User $user, Advice $advice): bool
+    {
+        if ($advice->advisor_id !== $user->id && ! $advice->shares_ids->contains($user->id)) {
+            return false;
+        }
+
+        return $this->groupContext->isActingWithRoleAnywhere($user, GroupRole::ADVISOR);
     }
 }

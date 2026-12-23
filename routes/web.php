@@ -46,7 +46,11 @@ use Illuminate\Support\Facades\Route;
 |
 */
 
-Route::middleware('auth')->group(function (): void {
+Route::post('logout', [AuthenticatedSessionController::class, 'destroy'])
+    ->middleware('auth')
+    ->name('logout');
+
+Route::middleware(['auth', 'internal'])->group(function (): void {
     Route::get('/dashboard', [PageController::class, 'dashboard'])->name('dashboard');
     Route::get('/initiatives/select', [PageController::class, 'initiativeSelection'])->name('initiatives.select');
     Route::get('/profile', [PageController::class, 'profile'])->name('profile');
@@ -99,9 +103,6 @@ Route::middleware('auth')->group(function (): void {
 
     Route::post('advices/{advice}/checklist-entries', [AdviceController::class, 'storeChecklistEntry'])->name('checklist-entries.store');
     Route::put('advices/{advice}/checklist-entries/{checklistEntry}', [AdviceController::class, 'updateChecklistEntry'])->name('checklist-entries.update');
-
-    Route::post('logout', [AuthenticatedSessionController::class, 'destroy'])
-        ->name('logout');
 
     Route::resource('form-definitions', FormDefinitionController::class);
     Route::post('form-definitions/from-template', [FormDefinitionController::class, 'storeFromTemplate'])
@@ -251,4 +252,5 @@ Route::prefix('map-contact')->name('map-contact.')->middleware('throttle:map-con
 });
 
 Route::put('/users/{user}/password', [UserController::class, 'changePassword'])
+    ->middleware(['auth', 'internal'])
     ->name('users.changePassword');

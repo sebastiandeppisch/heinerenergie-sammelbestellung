@@ -7,6 +7,7 @@ namespace App\Services;
 use App\Contracts\NextcloudUserClientContract;
 use App\Data\CrmUserData;
 use App\Data\NextcloudGroupUserData;
+use App\Enums\GroupRole;
 use App\Models\Group;
 use App\Models\User;
 use App\Nextcloud\Data\NextcloudUser;
@@ -97,7 +98,7 @@ class NextcloudGroupService
                 'password' => Str::random(32),
             ]);
 
-            $group->users()->attach($user->id, ['is_admin' => false]);
+            $group->addMember($user, GroupRole::ADVISOR);
 
             if ($sendEmail) {
                 Password::sendResetLink(['email' => $user->email]);
@@ -109,6 +110,6 @@ class NextcloudGroupService
 
     public function attachUserToGroup(Group $group, User $user): void
     {
-        $group->users()->attach($user->id, ['is_admin' => false]);
+        $group->addMember($user, GroupRole::ADVISOR);
     }
 }

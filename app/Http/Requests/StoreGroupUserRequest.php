@@ -4,20 +4,22 @@ declare(strict_types=1);
 
 namespace App\Http\Requests;
 
+use App\Http\Requests\Concerns\ValidatesGroupRoles;
 use App\Models\User;
-use Closure;
 use Illuminate\Foundation\Http\FormRequest;
 use Override;
 
 class StoreGroupUserRequest extends FormRequest
 {
+    use ValidatesGroupRoles;
+
     public function authorize(): bool
     {
         return $this->user()->can('manageUsers', $this->route('group'));
     }
 
     /**
-     * @return array<string, array<string|callable(string, mixed, Closure): void>>
+     * @return array<string, array<mixed>>
      */
     public function rules(): array
     {
@@ -33,7 +35,7 @@ class StoreGroupUserRequest extends FormRequest
                     }
                 },
             ],
-            'is_admin' => ['boolean'],
+            ...$this->roleRules(),
         ];
     }
 
@@ -43,10 +45,5 @@ class StoreGroupUserRequest extends FormRequest
         $this->merge([
             'id' => User::where('uuid', $this->input('id'))->value('id'),
         ]);
-    }
-
-    public function isAdmin(): bool
-    {
-        return $this->boolean('is_admin', false);
     }
 }

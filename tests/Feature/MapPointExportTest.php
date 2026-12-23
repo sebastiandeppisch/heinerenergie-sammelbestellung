@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\FieldType;
+use App\Enums\GroupRole;
 use App\Enums\SpreadsheetFormat;
 use App\Exports\MapPointsExport;
 use App\Models\Group;
@@ -27,7 +28,7 @@ beforeEach(function (): void {
 function actingAsExportAdmin(TestCase $test, Group $group): void
 {
     $admin = User::factory()->create(['is_admin' => false]);
-    $group->users()->attach($admin, ['is_admin' => true]);
+    $group->addMember($admin, GroupRole::ADMIN);
     app(SessionService::class)->actAsGroup($group, true);
     $test->actingAs($admin);
 }
@@ -102,7 +103,7 @@ test('an unknown format is rejected', function (): void {
 
 test('group members without admin rights cannot export', function (): void {
     $member = User::factory()->create(['is_admin' => false]);
-    $this->group->users()->attach($member, ['is_admin' => false]);
+    $this->group->addMember($member, GroupRole::ADVISOR);
     app(SessionService::class)->actAsGroup($this->group, false);
 
     $this->actingAs($member)

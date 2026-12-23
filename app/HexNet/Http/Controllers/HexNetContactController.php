@@ -64,7 +64,7 @@ class HexNetContactController extends Controller
     private function abortUnlessContactable(Request $request, string $slug, MapPoint $mapPoint): HexNet
     {
         $hexNet = HexNet::where('slug', $slug)->with('group')->firstOrFail();
-        abort_unless($hexNet->isActive() || $request->user()?->can('update', $hexNet), 404);
+        abort_unless($hexNet->isActive() || $request->user()?->can('updateContent', $hexNet), 404);
         app(CurrentGroupService::class)->setGroup($hexNet->group);
 
         $isStone = $this->gridService

@@ -6,8 +6,11 @@ namespace App\Models;
 
 use App\Enums\FieldType;
 use App\Enums\FormType;
+use App\Enums\GroupRole;
 use App\Models\Traits\HasUuid;
 use Database\Factories\FormDefinitionFactory;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -152,6 +155,54 @@ class FormDefinition extends Model
     public function isMapPointFollowUp(): bool
     {
         return $this->mapPointCreator?->isUpdate() ?? false;
+    }
+
+    /**
+     * The roles someone needs to manage a form with these targets and to see its submissions. Without a target, e.g. a
+     * checklist, no area is responsible, so it stays with the admins.
+     *
+     * @return list<GroupRole>
+     */
+    public static function rolesForTargets(bool $createsAdvice, bool $createsMapPoint): array
+    {
+        $roles = [
+            ...($createsAdvice ? [GroupRole::ADVISOR] : []),
+            ...($createsMapPoint ? [GroupRole::MAPPER] : []),
+        ];
+
+        return $roles === [] ? [GroupRole::ADMIN] : $roles;
+    }
+
+    /**
+     * @return list<GroupRole>
+     */
+    public function requiredRoles(): array
+    {
+        return self::rolesForTargets($this->adviceCreator !== null, $this->mapPointCreator !== null);
+    }
+
+    /**
+     * The query counterpart of requiredRoles().
+     *
+     * @param  Builder<FormDefinition>  $query
+     * @param  list<GroupRole>  $roles
+     */
+    #[Scope]
+    protected function manageableWithRoles(Builder $query, array $roles): void
+    {
+        if (in_array(GroupRole::ADMIN, $roles, true)) {
+            return;
+        }
+
+        $query->where(fn (Builder $query) => $query->has('adviceCreator')->orHas('mapPointCreator'));
+
+        if (! in_array(GroupRole::ADVISOR, $roles, true)) {
+            $query->doesntHave('adviceCreator');
+        }
+
+        if (! in_array(GroupRole::MAPPER, $roles, true)) {
+            $query->doesntHave('mapPointCreator');
+        }
     }
 
     /**

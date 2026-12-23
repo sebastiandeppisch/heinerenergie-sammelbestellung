@@ -2,6 +2,7 @@
 
 use App\Data\MapPointSpreadsheetFieldData;
 use App\Enums\FieldType;
+use App\Enums\GroupRole;
 use App\Exports\MapPointsExport;
 use App\Models\FormDefinitionToMapPoint;
 use App\Models\FormField;
@@ -42,7 +43,7 @@ beforeEach(function (): void {
 function imageTestAdmin(Group $group): User
 {
     $admin = User::factory()->create(['is_admin' => false]);
-    $group->users()->attach($admin, ['is_admin' => true]);
+    $group->addMember($admin, GroupRole::ADMIN);
     app(SessionService::class)->actAsGroup($group, true);
 
     return $admin;

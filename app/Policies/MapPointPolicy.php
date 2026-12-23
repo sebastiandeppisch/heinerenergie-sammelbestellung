@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Policies;
 
+use App\Enums\GroupRole;
 use App\Models\MapPoint;
 use App\Models\User;
 use App\Policies\Concerns\GroupContextHelper;
@@ -16,22 +17,22 @@ class MapPointPolicy
 
     public function viewAny(User $user): bool
     {
-        return $this->isGroupAdmin($user);
+        return $this->hasRoleInCurrentGroup($user, GroupRole::MAPPER);
     }
 
     public function create(User $user): bool
     {
-        return $this->isGroupAdmin($user);
+        return $this->hasRoleInCurrentGroup($user, GroupRole::MAPPER);
     }
 
     public function update(User $user, MapPoint $mapPoint): bool
     {
-        return $this->groupContext->isActingAsTransitiveAdmin($user, $mapPoint->group);
+        return $this->groupContext->isActingWithRole($user, $mapPoint->group, GroupRole::MAPPER);
     }
 
     public function delete(User $user, MapPoint $mapPoint): bool
     {
-        return $this->groupContext->isActingAsTransitiveAdmin($user, $mapPoint->group);
+        return $this->groupContext->isActingWithRole($user, $mapPoint->group, GroupRole::MAPPER);
     }
 
     /**
@@ -39,22 +40,11 @@ class MapPointPolicy
      */
     public function import(User $user): bool
     {
-        return $this->isGroupAdmin($user);
+        return $this->hasRoleInCurrentGroup($user, GroupRole::MAPPER);
     }
 
     public function export(User $user): bool
     {
-        return $this->isGroupAdmin($user);
-    }
-
-    /**
-     * System admins are already granted access via `before()`. This covers admins of the
-     * currently active group (transitively, including admins of ancestor groups).
-     */
-    private function isGroupAdmin(User $user): bool
-    {
-        $currentGroup = $this->groupContext->getCurrentGroup();
-
-        return $currentGroup !== null && $this->groupContext->isActingAsTransitiveAdmin($user, $currentGroup);
+        return $this->hasRoleInCurrentGroup($user, GroupRole::MAPPER);
     }
 }

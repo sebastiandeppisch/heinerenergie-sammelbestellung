@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\AdviceStatusResult;
+use App\Enums\GroupRole;
 use App\Models\AdviceStatus;
 use App\Models\Group;
 use App\Models\User;
@@ -21,7 +22,7 @@ beforeEach(function (): void {
     $this->subGroup = Group::factory()->create(['parent_id' => $this->mainGroup->id]);
 
     // Assign group admin
-    $this->groupAdmin->groups()->attach($this->subGroup->id, ['is_admin' => true]);
+    $this->subGroup->addMember($this->groupAdmin, GroupRole::ADMIN);
 
     $this->mainGroupStatus = AdviceStatus::create([
         'name' => 'Main Group Status',

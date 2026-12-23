@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\GroupRole;
 use App\Models\Group;
 use App\Models\User;
 use App\Services\SessionService;
@@ -78,7 +79,7 @@ test('issue references are not rendered in the gui', function (): void {
 });
 
 test('the changelog endpoint returns the version and the rendered changelog', function (): void {
-    $user = User::factory()->create();
+    $user = User::factory()->withRole(GroupRole::ADVISOR)->create();
 
     $response = $this->actingAs($user)->getJson(route('api.changelog'));
 
@@ -95,7 +96,7 @@ test('guests can not access the changelog endpoint', function (): void {
 test('the version is shared with every page', function (): void {
     $group = Group::factory()->create();
     $user = User::factory()->create();
-    $group->users()->attach($user->id, ['is_admin' => false]);
+    $group->addMember($user, GroupRole::ADVISOR);
 
     app(SessionService::class)->actAsGroup($group);
 

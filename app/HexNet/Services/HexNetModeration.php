@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\HexNet\Services;
 
+use App\Enums\GroupRole;
 use App\Enums\MapPointDeletedBy;
 use App\Enums\PublicConsent;
 use App\HexNet\Data\HexNetModerationPointData;
@@ -16,7 +17,7 @@ use App\Services\MapPointConsentService;
 use Illuminate\Support\Facades\URL;
 
 /**
- * Links in the mail about a new stepping stone. Each link is signed for one admin, one point and one action and only
+ * Links in the mail about a new stepping stone. Each link is signed for one person, one point and one action and only
  * leads to a page that asks for confirmation, because mail scanners open links.
  */
 class HexNetModeration
@@ -46,13 +47,13 @@ class HexNetModeration
     }
 
     /**
-     * The person must still be an admin of the campaign's group and the point still one of its stepping stones.
+     * The person must still be a mapper of the campaign's group and the point still one of its stepping stones.
      */
     public function allows(HexNet $hexNet, MapPoint $mapPoint, User $admin): bool
     {
         $hexNet->loadMissing('group');
 
-        return $hexNet->group->admins()->whereKey($admin->id)->exists()
+        return $hexNet->group->usersWithRole(GroupRole::MAPPER)->whereKey($admin->id)->exists()
             && in_array((int) $mapPoint->category_id, app(HexNetGridService::class)->categoryIds($hexNet), true)
             && in_array((int) $mapPoint->group_id, array_map(intval(...), $hexNet->group->getSubtreeIds()), true);
     }

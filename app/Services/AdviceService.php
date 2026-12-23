@@ -7,6 +7,7 @@ namespace App\Services;
 use App\Context\GroupContextContract;
 use App\Data\DataProtectedAdviceData;
 use App\Data\FormSubmissionData;
+use App\Enums\GroupRole;
 use App\Events\Advice\AdviceSharedAdvisorAdded;
 use App\Events\Advice\AdviceSharedAdvisorRemoved;
 use App\Models\Advice;
@@ -85,7 +86,7 @@ class AdviceService
 
         $memberGroupIds = collect();
         foreach ($allGroups as $group) {
-            if ($this->groupContext->isActingAsTransitiveMemberOrAdmin($user, $group)) {
+            if (! $this->groupContext->isActingAsSystemAdmin($user) && $this->groupContext->isActingWithRole($user, $group, GroupRole::ADVISOR)) {
                 $memberGroupIds->push($group->id);
             }
         }

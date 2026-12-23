@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\HexNet\Listeners;
 
+use App\Enums\GroupRole;
 use App\Events\MapPointCreatedByFormSubmission;
 use App\HexNet\Mail\HexNetStoneCreated;
 use App\HexNet\Services\HexNetModeration;
@@ -14,7 +15,7 @@ use Illuminate\Support\Facades\Mail;
 use Throwable;
 
 /**
- * Tells the admins of the campaign's group about a new stepping stone of an active campaign, after the commit, so the
+ * Tells the mappers of the campaign's group, admins included, about a new stepping stone of an active campaign, after the commit, so the
  * mail shows whether it was published right away. Additions through the follow-up form create no point and no mail.
  */
 class NotifyHexNetAdmins implements ShouldHandleEventsAfterCommit
@@ -34,7 +35,7 @@ class NotifyHexNetAdmins implements ShouldHandleEventsAfterCommit
             $hexNet->loadMissing('group');
             $point = $this->moderation->describe($hexNet, $mapPoint);
 
-            $hexNet->group->admins()->get()->each(function (User $admin) use ($hexNet, $mapPoint, $point): void {
+            $hexNet->group->usersWithRole(GroupRole::MAPPER)->get()->each(function (User $admin) use ($hexNet, $mapPoint, $point): void {
                 $actions = [];
 
                 foreach ($this->moderation->actionsFor($mapPoint) as $action) {

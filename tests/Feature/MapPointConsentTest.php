@@ -2,6 +2,7 @@
 
 use App\Data\FormDefinitionData;
 use App\Enums\FieldType;
+use App\Enums\GroupRole;
 use App\Enums\PublicConsent;
 use App\Mail\FormSubmissionConfirmation;
 use App\Models\FormDefinitionToMapPoint;
@@ -99,7 +100,7 @@ function mapLocationField(FormDefinitionToMapPoint $config): FormField
 function consentGroupAdmin(Group $group): User
 {
     $admin = User::factory()->create();
-    $group->users()->attach($admin, ['is_admin' => true]);
+    $group->addMember($admin, GroupRole::ADMIN);
     app(SessionService::class)->actAsGroup($group, true);
 
     return $admin;

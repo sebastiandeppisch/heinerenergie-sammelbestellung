@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\FieldType;
+use App\Enums\GroupRole;
 use App\Models\FormDefinition;
 use App\Models\FormDefinitionToAdvice;
 use App\Models\FormField;
@@ -14,7 +15,7 @@ uses(RefreshDatabase::class);
 beforeEach(function (): void {
     $this->user = User::factory()->create();
     $this->group = Group::factory()->create(['name' => 'Test Initiative']);
-    $this->group->users()->attach($this->user, ['is_admin' => true]);
+    $this->group->addMember($this->user, GroupRole::ADMIN);
     app(SessionService::class)->actAsGroup($this->group, true);
     $this->actingAs($this->user);
 });

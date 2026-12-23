@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Jobs;
 
+use App\Enums\GroupRole;
 use App\Exceptions\NominatimUnavailableException;
 use App\Models\Advice;
 use App\Models\User;
@@ -11,6 +12,7 @@ use App\Notifications\NewAdviceNearby;
 use App\Services\AdviceService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
@@ -94,6 +96,10 @@ class SendNewAdviceInfoToAdvisors implements ShouldQueue
      */
     private function advisors(): Collection
     {
-        return User::whereNotNull('advice_radius')->get();
+        return User::whereNotNull('advice_radius')
+            ->where(fn (Builder $query) => $query
+                ->where('is_admin', true)
+                ->orWhereHas('groupRoles', fn (Builder $query) => $query->whereIn('role', GroupRole::ADVISOR->grantedBy())))
+            ->get();
     }
 }

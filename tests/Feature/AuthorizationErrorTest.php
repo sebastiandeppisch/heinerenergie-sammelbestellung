@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Enums\GroupRole;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\Group;
 use App\Models\User;
@@ -30,7 +31,7 @@ function inertiaHeaders(string $referer): array
 beforeEach(function (): void {
     $this->user = User::factory()->create();
     $this->group = Group::factory()->create();
-    $this->group->users()->attach($this->user);
+    $this->group->addMember($this->user, GroupRole::ADVISOR);
 });
 
 test('direct visit to a forbidden page renders the error page', function (): void {

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Services;
 
+use App\Enums\GroupRole;
 use App\Models\Advice;
 use App\Models\User;
 use App\Services\AdviceService;
@@ -35,8 +36,8 @@ class AdviceServiceTest extends TestCase
 
     public function test_can_edit_returns_correct_permission(): void
     {
-        $advisor = User::factory()->create();
-        $unrelatedUser = User::factory()->create();
+        $advisor = User::factory()->withRole(GroupRole::ADVISOR)->create();
+        $unrelatedUser = User::factory()->withRole(GroupRole::ADVISOR)->create();
         $advice = Advice::factory()->create(['advisor_id' => $advisor->id]);
 
         $this->assertTrue($this->adviceService->canEdit($advice, $advisor));

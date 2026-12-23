@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Enums\GroupRole;
 use App\Models\Advice;
 use App\Models\Group;
 use App\Models\User;
@@ -25,7 +26,7 @@ beforeEach(function (): void {
     $this->otherAdvice = Advice::factory()->create(['group_id' => $this->otherGroup->id]);
 
     // Add user to group
-    $this->group->users()->attach($this->user);
+    $this->group->addMember($this->user, GroupRole::ADVISOR);
 
     $this->systemAdmin = User::factory()->create(['is_admin' => true]);
 });
@@ -57,7 +58,7 @@ test('group admin has elevated privileges', function (): void {
         'name' => 'Updated Name',
     ])->assertStatus(403);
 
-    $this->group->users()->updateExistingPivot($this->user->id, ['is_admin' => true]);
+    $this->group->setRoles($this->user, GroupRole::ADMIN);
 
     // Switch to group context as admin
     post("/actAsGroup/{$this->group->uuid}", ['asAdmin' => true])->assertSessionHasNoErrors();
@@ -110,7 +111,7 @@ test('context switching changes access rights', function (): void {
     expect($response->status())->toBe(403);
 
     // Make user admin of the group
-    $this->group->users()->updateExistingPivot($this->user->id, ['is_admin' => true]);
+    $this->group->setRoles($this->user, GroupRole::ADMIN);
 
     // Then as group admin
     actingAs($this->user)
@@ -133,7 +134,7 @@ test('context switching changes access rights', function (): void {
     expect($response->status())->not()->toBe(403);
 
     // Finally back to normal group member
-    $this->group->users()->updateExistingPivot($this->user->id, ['is_admin' => false]);
+    $this->group->setRoles($this->user, GroupRole::ADVISOR);
 
     actingAs($this->user)
         ->post("/actAsGroup/{$this->group->uuid}", ['asAdmin' => false])->assertSessionHasNoErrors();
@@ -162,7 +163,7 @@ test('user can switch to own group', function (): void {
 
 test('user can switch to own group as admin when they is an group admin', function (): void {
     // Make user admin of the group
-    $this->group->users()->updateExistingPivot($this->user->id, ['is_admin' => true]);
+    $this->group->setRoles($this->user, GroupRole::ADMIN);
 
     $response = actingAs($this->user)
         ->post("/actAsGroup/{$this->group->uuid}", ['asAdmin' => true]);
@@ -176,7 +177,7 @@ test('user can switch to own group as admin when they is an group admin', functi
 
 test('non-admin user cannot switch to group as admin', function (): void {
     // Ensure user is not admin of the group
-    $this->group->users()->updateExistingPivot($this->user->id, ['is_admin' => false]);
+    $this->group->setRoles($this->user, GroupRole::ADVISOR);
 
     $response = actingAs($this->user)
         ->post("/actAsGroup/{$this->group->uuid}", ['asAdmin' => true]);

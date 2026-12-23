@@ -19,7 +19,7 @@ test('the system admin is created from the seed config like a registration', fun
     expect($user->is_admin)->toBeTrue()
         ->and($user->first_name)->toBe('Ada')
         ->and(Hash::check('geheim123', $user->password))->toBeTrue()
-        ->and($user->groups()->wherePivot('is_admin', true)->pluck('groups.id')->all())->toBe([$firstGroup->id]);
+        ->and($user->administeredGroups()->pluck('groups.id')->all())->toBe([$firstGroup->id]);
 });
 
 test('running it again updates the admin instead of creating another one', function (): void {

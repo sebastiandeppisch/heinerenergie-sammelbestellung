@@ -2,6 +2,7 @@
 
 use App\Enums\FieldType;
 use App\Enums\FormType;
+use App\Enums\GroupRole;
 use App\Enums\MapPointDeletedBy;
 use App\Enums\PublicConsent;
 use App\Events\MapPointCreatedByFormSubmission;
@@ -265,7 +266,7 @@ test('deleting keeps a submission that also asked for an advice and notes who de
 test('a point an admin deletes is noted on its submission and shown in the list of submissions', function (): void {
     submitEditLinkForm($this->config);
     $admin = User::factory()->create();
-    $this->form->group->users()->attach($admin, ['is_admin' => true]);
+    $this->form->group->addMember($admin, GroupRole::ADMIN);
     app(SessionService::class)->actAsGroup($this->form->group, true);
     $this->form->update(['type' => FormType::Form]);
     $this->freezeTime();
@@ -284,7 +285,7 @@ test('an admin can send the manage link to the contact address', function (): vo
     submitEditLinkForm($this->config);
     $mapPoint = MapPoint::sole();
     $admin = User::factory()->create();
-    $this->form->group->users()->attach($admin, ['is_admin' => true]);
+    $this->form->group->addMember($admin, GroupRole::ADMIN);
     app(SessionService::class)->actAsGroup($this->form->group, true);
 
     $this->actingAs($admin)->post(route('mappoints.send-edit-link', $mapPoint))->assertRedirect();

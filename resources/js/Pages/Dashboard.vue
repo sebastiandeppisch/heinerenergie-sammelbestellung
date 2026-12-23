@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isActingWithRole } from '@/authHelper';
 import PageHeader from '@/components/PageHeader.vue';
 import RichTextEditor from '@/components/RichTextEditor.vue';
 import { Button } from '@/shadcn/components/ui/button';
@@ -104,7 +105,7 @@ const cancelEdit = () => {
             </CardContent>
         </Card>
 
-        <div class="mt-6">
+        <div v-if="isActingWithRole('advisor')" class="mt-6">
             <KpiDashboard />
         </div>
     </div>

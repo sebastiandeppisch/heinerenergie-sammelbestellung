@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\FieldType;
+use App\Enums\GroupRole;
 use App\Models\FormDefinitionToMapPoint;
 use App\Models\MapPointCategory;
 use App\Models\User;
@@ -13,7 +14,7 @@ test('the form builder maps a form field to a field of the map point category', 
     $config = FormDefinitionToMapPoint::factory()->create();
     $form = $config->formDefinition;
     $admin = User::factory()->create();
-    $form->group->users()->attach($admin, ['is_admin' => true]);
+    $form->group->addMember($admin, GroupRole::ADMIN);
     app(SessionService::class)->actAsGroup($form->group, true);
     $this->actingAs($admin);
 

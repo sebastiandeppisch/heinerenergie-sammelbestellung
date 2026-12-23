@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Policies;
 
+use App\Enums\GroupRole;
 use App\Models\Group;
 use App\Models\User;
 use App\Policies\Concerns\GroupContextHelper;
@@ -53,9 +54,7 @@ class GroupPolicy
 
         // users that are admins of some group can create groups, even if they dont act as group admin
         // TODO this should be handled via group context
-        return $user->groups()
-            ->wherePivot('is_admin', true)
-            ->exists();
+        return $user->administeredGroups()->exists();
     }
 
     public function update(User $user, Group $group): bool
@@ -93,7 +92,7 @@ class GroupPolicy
             return true;
         }
 
-        return $group->users()->where('user_id', $user->id)->where('group_user.is_admin', true)->exists();
+        return $user->hasRoleIn($group, GroupRole::ADMIN);
     }
 
     public function actAsGroup(User $user, Group $group): bool

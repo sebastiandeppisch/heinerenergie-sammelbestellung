@@ -9,7 +9,7 @@ use App\HexNet\Http\Controllers\HexNetPublicController;
 use Illuminate\Foundation\Http\Middleware\HandlePrecognitiveRequests;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware('auth')->group(function (): void {
+Route::middleware(['auth', 'internal'])->group(function (): void {
     Route::resource('hexnets', HexNetController::class)->only(['index', 'create', 'store', 'edit', 'destroy'])->parameters(['hexnets' => 'hexNet']);
     Route::put('hexnets/{hexNet}/step/{step}', [HexNetController::class, 'updateStep'])->name('hexnets.update-step');
     Route::post('hexnets/{hexNet}/setup-categories', [HexNetController::class, 'setupCategories'])->name('hexnets.setup-categories');

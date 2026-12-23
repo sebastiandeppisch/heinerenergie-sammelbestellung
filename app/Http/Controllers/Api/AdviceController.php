@@ -79,6 +79,8 @@ class AdviceController extends Controller
 
     public function assign(Advice $advice): Advice
     {
+        $this->auth($advice, 'viewDataProtected');
+
         if ($advice->advisor_id === null) {
             $advice->advisor_id = Auth::user()->id;
             $advice->save();
@@ -91,6 +93,8 @@ class AdviceController extends Controller
 
     public function sortedAdvisors(Advice $advice, AdviceService $adviceService): JsonResponse
     {
+        $this->auth($advice, 'viewDataProtected');
+
         $advisors = User::where('is_active', true)->get()->map(function (User $user) use ($advice, $adviceService): array {
             $name = $user->name;
             $distance = $adviceService->getDistance($advice, $user);

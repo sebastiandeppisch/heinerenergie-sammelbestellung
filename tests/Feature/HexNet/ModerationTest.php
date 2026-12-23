@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\GroupRole;
 use App\Enums\MapPointDeletedBy;
 use App\Enums\PublicConsent;
 use App\Events\MapPointCreatedByFormSubmission;
@@ -29,8 +30,8 @@ beforeEach(function (): void {
     $this->group = Group::factory()->create();
     $this->admin = User::factory()->create(['is_admin' => false]);
     $this->member = User::factory()->create(['is_admin' => false]);
-    $this->group->users()->attach($this->admin, ['is_admin' => true]);
-    $this->group->users()->attach($this->member, ['is_admin' => false]);
+    $this->group->addMember($this->admin, GroupRole::ADMIN);
+    $this->group->addMember($this->member, GroupRole::ADVISOR);
     $this->hexNet = HexNet::factory()->active()->withPlayArea()->create(['group_id' => $this->group->id, 'name' => 'Darmstadt 2027']);
     $this->category = app(HexNetSetupService::class)->createCategories($this->hexNet, 'Trittsteine', 'Trittsteine 2027', array_slice(HexNetDefaults::MEASURES, 0, 2));
     $this->form = app(HexNetSetupService::class)->createForm($this->hexNet->refresh());
@@ -93,6 +94,20 @@ test('a new stepping stone of an active campaign mails the admins of its group',
         ->and(array_keys($mail->actions))->toBe(['Freigeben', 'Löschen']);
 
     $mail->assertSeeInHtml('Neuer Trittstein');
+});
+
+test('mappers of the group get the mail and can publish with it', function (): void {
+    $mapper = User::factory()->create(['is_admin' => false]);
+    $this->group->addMember($mapper, GroupRole::MAPPER);
+
+    $point = moderationJoin($this);
+
+    Mail::assertQueued(HexNetStoneCreated::class, 2);
+    Mail::assertQueued(HexNetStoneCreated::class, fn (HexNetStoneCreated $mail): bool => $mail->hasTo($mapper->email));
+    Mail::assertNotQueued(HexNetStoneCreated::class, fn (HexNetStoneCreated $mail): bool => $mail->hasTo($this->member->email));
+
+    $this->post(moderationUrl($this, $point, HexNetModerationAction::PUBLISH, $mapper))->assertOk();
+    expect($point->fresh()->published)->toBeTrue();
 });
 
 test('with auto publish the mail offers to withdraw instead of to publish', function (): void {
@@ -158,7 +173,7 @@ test('deleting removes the stepping stone and notes it at the submission', funct
         ->and($submission->fresh()->map_point_deleted_by)->toBe(MapPointDeletedBy::ADMIN);
 });
 
-test('only admins of the campaign group can act, also with a signed link', function (): void {
+test('only mappers and admins of the campaign group can act, also with a signed link', function (): void {
     $point = moderationPoint($this);
 
     $this->post(moderationUrl($this, $point, HexNetModerationAction::PUBLISH, $this->member))
@@ -166,7 +181,7 @@ test('only admins of the campaign group can act, also with a signed link', funct
     expect($point->fresh()->published)->toBeFalse();
 
     $url = moderationUrl($this, $point, HexNetModerationAction::DELETE);
-    $this->group->users()->updateExistingPivot($this->admin->id, ['is_admin' => false]);
+    $this->group->setRoles($this->admin, GroupRole::ADVISOR);
 
     $this->post($url)->assertRedirect(route('mappoints.edit', $point));
     expect(MapPoint::find($point->id))->not->toBeNull();

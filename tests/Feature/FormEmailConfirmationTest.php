@@ -2,6 +2,7 @@
 
 use App\Enums\AdviceType;
 use App\Enums\FieldType;
+use App\Enums\GroupRole;
 use App\Mail\FormSubmissionConfirmation;
 use App\Models\Advice;
 use App\Models\FormDefinition;
@@ -104,8 +105,8 @@ test('an unknown token is rejected', function (): void {
 function actAsGroupAdmin(FormDefinition $form): void
 {
     $user = User::factory()->create();
-    $form->group->users()->attach($user, ['is_admin' => true]);
-    app(SessionService::class)->actAsGroup($form->group);
+    $form->group->addMember($user, GroupRole::ADMIN);
+    app(SessionService::class)->actAsGroup($form->group, true);
     test()->actingAs($user);
 }
 

@@ -7,6 +7,7 @@ namespace App\HexNet\Http\Controllers;
 use App\Context\GroupContextContract;
 use App\Data\GroupBaseData;
 use App\Data\MapPointCategoryData;
+use App\Enums\GroupRole;
 use App\HexNet\Data\HexNetData;
 use App\HexNet\Enums\HexNetScoringMode;
 use App\HexNet\Enums\HexNetStatus;
@@ -35,6 +36,9 @@ use Inertia\Response;
 class HexNetController extends Controller
 {
     public const array STEPS = ['basics', 'texts', 'categories', 'play-area', 'grid', 'form', 'launch'];
+
+    /** Steps mappers may edit, the others are settings of the campaign. */
+    private const array CONTENT_STEPS = ['texts'];
 
     private const string TOO_MANY_CELLS = 'Zu viele Waben. Wähle einen größeren Radius oder ein kleineres Spielfeld.';
 
@@ -83,16 +87,17 @@ class HexNetController extends Controller
 
     public function edit(Request $request, HexNet $hexNet): Response
     {
-        $this->authorize('update', $hexNet);
+        $this->authorize('updateContent', $hexNet);
 
-        $step = in_array($request->query('step'), self::STEPS, true) ? $request->query('step') : 'basics';
+        $steps = $request->user()->can('update', $hexNet) ? self::STEPS : self::CONTENT_STEPS;
+        $step = in_array($request->query('step'), $steps, true) ? $request->query('step') : $steps[0];
 
-        return Inertia::render('HexNet/Wizard', [...$this->wizardProps($hexNet), 'step' => $step]);
+        return Inertia::render('HexNet/Wizard', [...$this->wizardProps($hexNet), 'steps' => $steps, 'step' => $step]);
     }
 
     public function updateStep(Request $request, HexNet $hexNet, string $step): RedirectResponse
     {
-        $this->authorize('update', $hexNet);
+        $this->authorize(in_array($step, self::CONTENT_STEPS, true) ? 'updateContent' : 'update', $hexNet);
 
         abort_unless(in_array($step, self::STEPS, true), 404);
 
@@ -217,7 +222,7 @@ class HexNetController extends Controller
 
         $group = Group::where('uuid', $data['group_id'])->firstOrFail();
 
-        if (! $this->visibility()->isSelectableGroup($request->user(), $group)) {
+        if (! app(GroupContextContract::class)->isActingWithRole($request->user(), $group, GroupRole::ADMIN)) {
             throw ValidationException::withMessages(['group_id' => 'Du darfst dieser Initiative kein HexaNetz zuordnen.']);
         }
 

@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\GroupRole;
 use App\Models\Group;
 use App\Models\User;
 use App\Services\SessionService;
@@ -13,17 +14,17 @@ beforeEach(function (): void {
     $this->admin = User::factory()->admin()->create();
 });
 
-test('group users shows the is_admin status of the current group, not the first group', function (): void {
-    // A user that belongs to two groups with DIFFERENT admin status
+test('group users shows the roles of the current group, not the first group', function (): void {
+    // A user that belongs to two groups with DIFFERENT roles
     $group1 = Group::factory()->create(['name' => 'Group 1']);
     $group2 = Group::factory()->create(['name' => 'Group 2']);
 
     $member = User::factory()->create(['first_name' => 'John', 'last_name' => 'Doe']);
-    $group1->users()->attach($member->id, ['is_admin' => true]);   // admin in group 1
-    $group2->users()->attach($member->id, ['is_admin' => false]);  // NOT admin in group 2
+    $group1->addMember($member, GroupRole::ADMIN);   // admin in group 1
+    $group2->addMember($member, GroupRole::ADVISOR);  // NOT admin in group 2
 
-    $group1->users()->attach($this->admin->id, ['is_admin' => true]);
-    $group2->users()->attach($this->admin->id, ['is_admin' => true]);
+    $group1->addMember($this->admin, GroupRole::ADMIN);
+    $group2->addMember($this->admin, GroupRole::ADMIN);
 
     // Viewing group 1 -> John is admin
     app(SessionService::class)->actAsGroup($group1, true);
@@ -32,7 +33,7 @@ test('group users shows the is_admin status of the current group, not the first 
         ->assertInertia(fn (Assert $page): Assert => $page
             ->component('Groups/Index')
             ->where('groupUsers', fn (Collection $users): bool => $users
-                ->firstWhere('name', 'John Doe')['is_admin'] === true
+                ->firstWhere('name', 'John Doe')['roles'] === ['admin']
             )
         );
 
@@ -43,7 +44,7 @@ test('group users shows the is_admin status of the current group, not the first 
         ->assertInertia(fn (Assert $page): Assert => $page
             ->component('Groups/Index')
             ->where('groupUsers', fn (Collection $users): bool => $users
-                ->firstWhere('name', 'John Doe')['is_admin'] === false
+                ->firstWhere('name', 'John Doe')['roles'] === ['advisor']
             )
         );
 });
@@ -52,15 +53,15 @@ test('group users only contains active members of the group', function (): void 
     $group = Group::factory()->create();
     $otherGroup = Group::factory()->create();
 
-    $group->users()->attach($this->admin->id, ['is_admin' => true]);
+    $group->addMember($this->admin, GroupRole::ADMIN);
 
     $activeMember = User::factory()->create(['first_name' => 'Active', 'last_name' => 'Member', 'is_active' => true]);
     $inactiveMember = User::factory()->create(['first_name' => 'Inactive', 'last_name' => 'Member', 'is_active' => false]);
     $otherGroupMember = User::factory()->create(['first_name' => 'Other', 'last_name' => 'Member']);
 
-    $group->users()->attach($activeMember->id, ['is_admin' => false]);
-    $group->users()->attach($inactiveMember->id, ['is_admin' => false]);
-    $otherGroup->users()->attach($otherGroupMember->id, ['is_admin' => false]);
+    $group->addMember($activeMember, GroupRole::ADVISOR);
+    $group->addMember($inactiveMember, GroupRole::ADVISOR);
+    $otherGroup->addMember($otherGroupMember, GroupRole::ADVISOR);
 
     app(SessionService::class)->actAsGroup($group, true);
     $this->actingAs($this->admin)
@@ -78,7 +79,7 @@ test('group users only contains active members of the group', function (): void 
 
 test('group users dto has the expected shape', function (): void {
     $group = Group::factory()->create();
-    $group->users()->attach($this->admin->id, ['is_admin' => true]);
+    $group->addMember($this->admin, GroupRole::ADMIN);
 
     app(SessionService::class)->actAsGroup($group, true);
     $this->actingAs($this->admin)
@@ -88,7 +89,7 @@ test('group users dto has the expected shape', function (): void {
             ->has('groupUsers.0', fn (Assert $user): Assert => $user
                 ->where('id', $this->admin->uuid)
                 ->where('name', $this->admin->name)
-                ->where('is_admin', true)
+                ->where('roles', ['admin'])
                 ->where('is_active', true)
                 ->etc()
             )
@@ -97,7 +98,7 @@ test('group users dto has the expected shape', function (): void {
 
 test('all users only contains active users with id, name and email', function (): void {
     $group = Group::factory()->create();
-    $group->users()->attach($this->admin->id, ['is_admin' => true]);
+    $group->addMember($this->admin, GroupRole::ADMIN);
 
     $active = User::factory()->create(['is_active' => true]);
     $inactive = User::factory()->create(['is_active' => false]);
@@ -113,7 +114,7 @@ test('all users only contains active users with id, name and email', function ()
             })
             ->has('allUsers.0', fn (Assert $user): Assert => $user
                 ->hasAll(['id', 'name', 'email'])
-                ->missing('is_admin')
+                ->missing('roles')
             )
         );
 });
@@ -122,8 +123,8 @@ test('non-admin cannot view the group users list', function (): void {
     $groupAdmin = User::factory()->create();
     $member = User::factory()->create();
     $group = Group::factory()->create();
-    $group->users()->attach($groupAdmin->id, ['is_admin' => true]);
-    $group->users()->attach($member->id, ['is_admin' => false]);
+    $group->addMember($groupAdmin, GroupRole::ADMIN);
+    $group->addMember($member, GroupRole::ADVISOR);
 
     Config::set('app.group_context', 'global');
 
@@ -136,21 +137,21 @@ test('admin can add a user to the group as admin', function (): void {
     $groupAdmin = User::factory()->create();
     $candidate = User::factory()->create();
     $group = Group::factory()->create();
-    $group->users()->attach($groupAdmin->id, ['is_admin' => true]);
+    $group->addMember($groupAdmin, GroupRole::ADMIN);
 
     Config::set('app.group_context', 'global');
 
     $this->actingAs($groupAdmin)
         ->post(route('groups.users.store', $group), [
             'id' => $candidate->uuid,
-            'is_admin' => true,
+            'roles' => ['admin'],
         ])
         ->assertRedirect();
 
-    $this->assertDatabaseHas('group_user', [
+    $this->assertDatabaseHas('group_user_roles', [
         'group_id' => $group->id,
         'user_id' => $candidate->id,
-        'is_admin' => true,
+        'role' => 'admin',
     ]);
 });
 
@@ -159,15 +160,15 @@ test('non-admin cannot add users to the group', function (): void {
     $member = User::factory()->create();
     $candidate = User::factory()->create();
     $group = Group::factory()->create();
-    $group->users()->attach($groupAdmin->id, ['is_admin' => true]);
-    $group->users()->attach($member->id, ['is_admin' => false]);
+    $group->addMember($groupAdmin, GroupRole::ADMIN);
+    $group->addMember($member, GroupRole::ADVISOR);
 
     Config::set('app.group_context', 'global');
 
     $this->actingAs($member)
         ->post(route('groups.users.store', $group), [
             'id' => $candidate->uuid,
-            'is_admin' => false,
+            'roles' => ['advisor'],
         ])
         ->assertForbidden();
 
@@ -181,21 +182,21 @@ test('non-admin cannot update a user role in the group', function (): void {
     $groupAdmin = User::factory()->create();
     $member = User::factory()->create();
     $group = Group::factory()->create();
-    $group->users()->attach($groupAdmin->id, ['is_admin' => true]);
-    $group->users()->attach($member->id, ['is_admin' => false]);
+    $group->addMember($groupAdmin, GroupRole::ADMIN);
+    $group->addMember($member, GroupRole::ADVISOR);
 
     Config::set('app.group_context', 'global');
 
     $this->actingAs($member)
         ->put(route('groups.users.update', [$group, $groupAdmin]), [
-            'is_admin' => false,
+            'roles' => ['advisor'],
         ])
         ->assertForbidden();
 
-    $this->assertDatabaseHas('group_user', [
+    $this->assertDatabaseHas('group_user_roles', [
         'group_id' => $group->id,
         'user_id' => $groupAdmin->id,
-        'is_admin' => true,
+        'role' => 'admin',
     ]);
 });
 
@@ -203,8 +204,8 @@ test('non-admin cannot remove a user from the group', function (): void {
     $groupAdmin = User::factory()->create();
     $member = User::factory()->create();
     $group = Group::factory()->create();
-    $group->users()->attach($groupAdmin->id, ['is_admin' => true]);
-    $group->users()->attach($member->id, ['is_admin' => false]);
+    $group->addMember($groupAdmin, GroupRole::ADMIN);
+    $group->addMember($member, GroupRole::ADVISOR);
 
     Config::set('app.group_context', 'global');
 
@@ -222,15 +223,15 @@ test('cannot add the same user twice to a group', function (): void {
     $groupAdmin = User::factory()->create();
     $candidate = User::factory()->create();
     $group = Group::factory()->create();
-    $group->users()->attach($groupAdmin->id, ['is_admin' => true]);
-    $group->users()->attach($candidate->id, ['is_admin' => false]);
+    $group->addMember($groupAdmin, GroupRole::ADMIN);
+    $group->addMember($candidate, GroupRole::ADVISOR);
 
     Config::set('app.group_context', 'global');
 
     $this->actingAs($groupAdmin)
         ->post(route('groups.users.store', $group), [
             'id' => $candidate->uuid,
-            'is_admin' => false,
+            'roles' => ['advisor'],
         ])
         ->assertSessionHasErrors('id');
 });

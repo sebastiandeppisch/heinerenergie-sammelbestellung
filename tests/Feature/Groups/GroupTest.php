@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\AdviceStatusResult;
+use App\Enums\GroupRole;
 use App\Models\Group;
 use App\Models\User;
 use App\Services\SessionService;
@@ -230,7 +231,7 @@ test('theme props contain primary color values when group is selected', function
     $this->group->update(['primary_hue' => 120.5, 'primary_lightness' => 0.65, 'primary_chroma' => 0.18]);
 
     $user = User::factory()->create();
-    $this->group->users()->attach($user, ['is_admin' => true]);
+    $this->group->addMember($user, GroupRole::ADMIN);
 
     actingAs($user)
         ->post("/actAsGroup/{$this->group->uuid}", ['asAdmin' => true])
@@ -248,7 +249,7 @@ test('theme props contain primary color values when group is selected', function
 
 test('theme props are null when group has no color set', function (): void {
     $user = User::factory()->create();
-    $this->group->users()->attach($user, ['is_admin' => true]);
+    $this->group->addMember($user, GroupRole::ADMIN);
 
     actingAs($user)
         ->post("/actAsGroup/{$this->group->uuid}", ['asAdmin' => true])

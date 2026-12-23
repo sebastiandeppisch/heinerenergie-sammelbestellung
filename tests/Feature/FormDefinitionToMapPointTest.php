@@ -3,6 +3,7 @@
 use App\Data\FormDefinitionData;
 use App\Data\FormToMapPointMappingData;
 use App\Enums\FieldType;
+use App\Enums\GroupRole;
 use App\Events\MapPointCreatedByFormSubmission;
 use App\Models\FormDefinition;
 use App\Models\FormDefinitionToMapPoint;
@@ -107,7 +108,7 @@ function mapPointSubmission(FormDefinitionToMapPoint $config, array $values = []
 function mapPointFormAdmin(Group $group): User
 {
     $admin = User::factory()->create();
-    $group->users()->attach($admin, ['is_admin' => true]);
+    $group->addMember($admin, GroupRole::ADMIN);
     app(SessionService::class)->actAsGroup($group, true);
 
     return $admin;
