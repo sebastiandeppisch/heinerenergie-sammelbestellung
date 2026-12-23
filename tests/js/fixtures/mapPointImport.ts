@@ -10,6 +10,7 @@ export const mapPointFields: Array<App.Data.MapPointSpreadsheetFieldData> = [
     { value: 'lng', label: 'Längengrad', is_key: false, form_field_id: null, category_id: null, characteristic_id: null },
     { value: 'location', label: 'Ort', is_key: true, form_field_id: null, category_id: null, characteristic_id: null },
     { value: 'category', label: 'Kategorie', is_key: false, form_field_id: null, category_id: null, characteristic_id: null },
+    { value: 'status', label: 'Status', is_key: false, form_field_id: null, category_id: null, characteristic_id: null },
     { value: 'published', label: 'Veröffentlicht', is_key: false, form_field_id: null, category_id: null, characteristic_id: null },
 ];
 
@@ -72,6 +73,7 @@ export function makeRow(overrides: Partial<App.Data.MapPointImportRowData> = {})
         lng: 8.654321,
         location: 'Musterstadt Nord',
         category: 'Photovoltaik',
+        status: null,
         published: false,
         group_name: 'Musterinitiative',
         ...overrides,

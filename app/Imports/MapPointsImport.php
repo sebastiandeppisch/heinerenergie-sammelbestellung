@@ -14,6 +14,7 @@ use App\Models\Group;
 use App\Models\MapPoint;
 use App\Models\MapPointCategory;
 use App\Models\MapPointCharacteristic;
+use App\Models\MapPointStatus;
 use App\Services\MapPointFieldService;
 use App\ValueObjects\Coordinate;
 use App\ValueObjects\MapPointCategoryTree;
@@ -49,6 +50,9 @@ class MapPointsImport implements OnEachRow, SkipsEmptyRows, SkipsOnFailure, With
 
     /** @var array<int, SpreadsheetRowErrorData> */
     private array $warnings = [];
+
+    /** @var array<int, EloquentCollection<int, MapPointStatus>> */
+    private array $statusesByCategoryId = [];
 
     /**
      * The mapped characteristics, keyed by their uuid, with the key their column has in $columnsByField.
@@ -332,6 +336,7 @@ class MapPointsImport implements OnEachRow, SkipsEmptyRows, SkipsOnFailure, With
             ),
             ...$this->optionalTexts($values),
             ...($categoryIsSet ? ['category_id' => $category?->id] : []),
+            ...$this->status($rowNumber, $values, $categoryIsSet ? $category?->id : $existingPoint?->category_id),
             ...(array_key_exists(MapPointSpreadsheetField::PUBLISHED->value, $values)
                 ? ['published' => $values[MapPointSpreadsheetField::PUBLISHED->value] === true]
                 : []),
@@ -345,6 +350,7 @@ class MapPointsImport implements OnEachRow, SkipsEmptyRows, SkipsOnFailure, With
         // Points that already exist keep their visibility unless the file has a column for it.
         $mapPoint = $existingPoint ?? new MapPoint(['group_id' => $this->group->id, 'published' => $this->defaultPublished]);
         $mapPoint->fill($attributes)->save();
+        $mapPoint->load('status');
 
         $characteristicIds = $this->importCharacteristics($rowNumber, $mapPoint, $values);
         $this->importFieldValues($rowNumber, $mapPoint, $characteristicIds, $values);
@@ -357,6 +363,7 @@ class MapPointsImport implements OnEachRow, SkipsEmptyRows, SkipsOnFailure, With
             lng: $mapPoint->coordinate->lng,
             location: $mapPoint->location,
             category: $categoryIsSet ? $category?->name : $existingPoint?->category?->name,
+            status: $mapPoint->status?->name,
             published: $mapPoint->published,
             group_name: $existingPoint?->group->name ?? $this->group->name,
         );
@@ -379,6 +386,54 @@ class MapPointsImport implements OnEachRow, SkipsEmptyRows, SkipsOnFailure, With
         }
 
         return $texts;
+    }
+
+    /**
+     * Only changed when the file has a column for it. An empty cell removes the status, new points get the default then.
+     *
+     * @param  array<string, mixed>  $values
+     * @return array{map_point_status_id?: int|null}
+     *
+     * @throws SpreadsheetValueException When the category offers statuses, but none with this name.
+     */
+    private function status(int $rowNumber, array $values, ?int $categoryId): array
+    {
+        if (! array_key_exists(MapPointSpreadsheetField::STATUS->value, $values)) {
+            return [];
+        }
+
+        $name = SpreadsheetCell::text($values[MapPointSpreadsheetField::STATUS->value]);
+
+        if ($name === null) {
+            return ['map_point_status_id' => null];
+        }
+
+        $statuses = $this->statusesFor($categoryId);
+
+        if ($statuses->isEmpty()) {
+            $this->warnings[] = new SpreadsheetRowErrorData($rowNumber, $this->headerOf(MapPointSpreadsheetField::STATUS->value), 'Die Kategorie des Punkts hat keine Status, der Wert wird nicht übernommen.');
+
+            return ['map_point_status_id' => null];
+        }
+
+        $status = $statuses->first(fn (MapPointStatus $status): bool => Str::lower($status->name) === Str::lower($name))
+            ?? throw new SpreadsheetValueException("Den Status „{$name}“ gibt es in der Kategorie des Punkts nicht. Erlaubt sind: {$statuses->implode('name', ', ')}.", MapPointSpreadsheetField::STATUS->value);
+
+        return ['map_point_status_id' => $status->id];
+    }
+
+    /**
+     * Loaded once per category, because many rows share a category.
+     *
+     * @return EloquentCollection<int, MapPointStatus>
+     */
+    private function statusesFor(?int $categoryId): EloquentCollection
+    {
+        if ($categoryId === null) {
+            return new EloquentCollection;
+        }
+
+        return $this->statusesByCategoryId[$categoryId] ??= MapPointStatus::selectableFor($categoryId)->get();
     }
 
     /**

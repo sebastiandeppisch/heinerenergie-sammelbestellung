@@ -13,6 +13,7 @@ use App\Models\Group;
 use App\Models\MapPoint;
 use App\Models\MapPointCategory;
 use App\Models\MapPointCharacteristic;
+use App\Models\MapPointStatus;
 use App\Rules\FormFieldExistsInRequest;
 use App\Rules\Hostname;
 use App\Rules\MappedFormFieldMustBeRequired;
@@ -28,7 +29,7 @@ use Override;
 
 class UpsertFormDefinitionRequest extends FormRequest
 {
-    private const array CREATE_ONLY_MAPPINGS = ['title_field_id', 'description_field_id', 'coordinate_field_id', 'contact_email_field_id', 'contact_enabled_field_id', 'location_field_id', 'subcategory_field_id', 'subcategory_options', 'subcategory_options.*.option_value', 'subcategory_options.*.category_id'];
+    private const array CREATE_ONLY_MAPPINGS = ['title_field_id', 'description_field_id', 'coordinate_field_id', 'contact_email_field_id', 'contact_enabled_field_id', 'location_field_id', 'subcategory_field_id', 'subcategory_options', 'subcategory_options.*.option_value', 'subcategory_options.*.category_id', 'status_field_id', 'status_options', 'status_options.*.option_value', 'status_options.*.status_id'];
 
     /**
      * Forms belong to an initiative, so only its admins may change them, and only admins of the target
@@ -135,6 +136,10 @@ class UpsertFormDefinitionRequest extends FormRequest
             $rules['map_point_mapping.characteristic_options'] = ['array'];
             $rules['map_point_mapping.characteristic_options.*.option_value'] = ['required', 'string'];
             $rules['map_point_mapping.characteristic_options.*.characteristic_id'] = ['required', 'uuid', 'exists:map_point_characteristics,uuid'];
+            $rules['map_point_mapping.status_field_id'] = ['nullable', 'string', new FormFieldExistsInRequest, $this->mappedFieldOfType(['select', 'radio'])];
+            $rules['map_point_mapping.status_options'] = ['array'];
+            $rules['map_point_mapping.status_options.*.option_value'] = ['required', 'string', 'distinct'];
+            $rules['map_point_mapping.status_options.*.status_id'] = ['required', 'uuid', 'exists:map_point_statuses,uuid'];
             $rules['map_point_mapping.field_mappings'] = ['array'];
             $rules['map_point_mapping.field_mappings.*.target_field_id'] = ['required', 'uuid', 'exists:form_fields,uuid'];
             $rules['map_point_mapping.field_mappings.*.source_field_id'] = ['required', 'string', new FormFieldExistsInRequest];
@@ -420,6 +425,19 @@ class UpsertFormDefinitionRequest extends FormRequest
             }
         }
 
+        // A follow-up form keeps the status of the point, its status options are ignored.
+        $statusOptions = $this->isMapPointFollowUpForm() ? collect() : $this->collect('map_point_mapping.status_options');
+        $selectableStatusIds = MapPointStatus::selectableFor($category->id, $tree)->pluck('uuid');
+
+        foreach ($statusOptions as $index => $option) {
+            if (! $selectableStatusIds->contains($option['status_id'])) {
+                $validator->errors()->add(
+                    "map_point_mapping.status_options.{$index}.status_id",
+                    "Dieser Status ist für die Kategorie {$category->name} nicht verfügbar.",
+                );
+            }
+        }
+
         // Fields of characteristics can be filled as well. They are only stored when the characteristic is chosen.
         $categoryFields = app(MapPointFieldService::class)
             ->effectiveFields($category->id, $selectableCharacteristics->modelKeys(), $tree)
@@ -492,6 +510,7 @@ class UpsertFormDefinitionRequest extends FormRequest
             'map_point_mapping.follow_up_form_definition_id' => 'Folgeformular',
             'map_point_mapping.follow_up_button_text' => 'Button-Text für das Folgeformular',
             'map_point_mapping.category_id' => 'Kategorie der Kartenpunkte',
+            'map_point_mapping.status_field_id' => 'Status Feld',
         ];
     }
 

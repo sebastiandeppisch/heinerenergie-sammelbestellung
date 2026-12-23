@@ -26,6 +26,7 @@ use App\Http\Controllers\MapPointFollowUpController;
 use App\Http\Controllers\MapPointImportController;
 use App\Http\Controllers\MapPointManageController;
 use App\Http\Controllers\MapPointSpreadsheetMappingController;
+use App\Http\Controllers\MapPointStatusController;
 use App\Http\Controllers\NextcloudGroupController;
 use App\Http\Controllers\PageController;
 use App\Http\Controllers\SystemAdminController;
@@ -130,6 +131,7 @@ Route::middleware('auth')->group(function (): void {
     Route::delete('mappoints', [MapPointController::class, 'destroyMany'])->name('mappoints.destroy-many');
     Route::patch('mappoints/category', [MapPointController::class, 'updateCategoryOfMany'])->name('mappoints.update-category-of-many');
     Route::patch('mappoints/characteristic', [MapPointController::class, 'updateCharacteristicOfMany'])->name('mappoints.update-characteristic-of-many');
+    Route::patch('mappoints/status', [MapPointController::class, 'updateStatusOfMany'])->name('mappoints.update-status-of-many');
     Route::patch('mappoints/published', [MapPointController::class, 'updatePublishedOfMany'])->name('mappoints.update-published-of-many');
     Route::post('mappoints/{mappoint}/refuse-consent', [MapPointConsentController::class, 'refuse'])->name('mappoints.refuse-consent');
     Route::post('mappoints/{mappoint}/send-edit-link', [MapPointConsentController::class, 'sendEditLink'])->name('mappoints.send-edit-link');
@@ -141,6 +143,11 @@ Route::middleware('auth')->group(function (): void {
     Route::put('mappoint-characteristics/{map_point_characteristic}', [MapPointCharacteristicController::class, 'update'])->name('mappoint-characteristics.update');
     Route::delete('mappoint-characteristics/{map_point_characteristic}', [MapPointCharacteristicController::class, 'destroy'])->name('mappoint-characteristics.destroy');
     Route::post('mappoint-characteristics/{map_point_characteristic}/fields', [MapPointCharacteristicController::class, 'editFields'])->name('mappoint-characteristics.fields.edit');
+    Route::post('mappoint-categories/{mappoint_category}/statuses', [MapPointStatusController::class, 'store'])->name('mappoint-categories.statuses.store');
+    Route::put('mappoint-categories/{mappoint_category}/statuses/order', [MapPointStatusController::class, 'reorder'])->name('mappoint-categories.statuses.reorder');
+    Route::put('mappoint-categories/{mappoint_category}/default-status', [MapPointStatusController::class, 'updateDefault'])->name('mappoint-categories.default-status.update');
+    Route::put('mappoint-statuses/{map_point_status}', [MapPointStatusController::class, 'update'])->name('mappoint-statuses.update');
+    Route::delete('mappoint-statuses/{map_point_status}', [MapPointStatusController::class, 'destroy'])->name('mappoint-statuses.destroy');
     Route::resource('mappoint-categories', MapPointCategoryController::class);
     Route::resource('map-embeds', MapEmbedController::class);
 
@@ -222,6 +229,7 @@ Route::get('/eintrag/verwalten/{token}/bilder/{image}', [MapPointFollowUpControl
 Route::middleware('throttle:form-submit')->group(function (): void {
     Route::put('/eintrag/verwalten/{token}/einwilligung', [MapPointManageController::class, 'updateConsent'])->name('map-point.manage.consent');
     Route::post('/eintrag/verwalten/{token}/widerrufen', [MapPointManageController::class, 'revoke'])->name('map-point.manage.revoke');
+    Route::put('/eintrag/verwalten/{token}/status', [MapPointManageController::class, 'updateStatus'])->name('map-point.manage.status');
     Route::put('/eintrag/verwalten/{token}/kontakt', [MapPointManageController::class, 'updateContact'])->name('map-point.manage.contact');
     Route::delete('/eintrag/verwalten/{token}', [MapPointManageController::class, 'destroy'])->name('map-point.manage.destroy');
 });

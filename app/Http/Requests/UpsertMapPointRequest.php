@@ -9,7 +9,9 @@ use App\Models\Group;
 use App\Models\MapPoint;
 use App\Models\MapPointCategory;
 use App\Models\MapPointCharacteristic;
+use App\Models\MapPointStatus;
 use App\Rules\GeographicCoordinate;
+use App\Rules\SelectableMapPointStatus;
 use App\Services\MapPointFieldService;
 use App\Services\MapPointVisibilityService;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -68,6 +70,7 @@ class UpsertMapPointRequest extends FormRequest
             'field_values' => ['sometimes', 'array'],
             'characteristic_ids' => ['sometimes', 'array'],
             'characteristic_ids.*' => ['bail', 'uuid', 'distinct', 'exists:map_point_characteristics,uuid'],
+            'status_id' => ['sometimes', 'nullable', new SelectableMapPointStatus([$this->submittedCategoryId()], MapPointCategory::tree())],
             'contact_email' => ['nullable', 'string', 'email', 'max:255'],
             'contact_enabled' => ['boolean'],
         ];
@@ -212,7 +215,7 @@ class UpsertMapPointRequest extends FormRequest
     public function getData(): array
     {
         $data = [
-            ...$this->safe()->except(['group_id', 'category_id', 'field_values', 'characteristic_ids']),
+            ...$this->safe()->except(['group_id', 'category_id', 'field_values', 'characteristic_ids', 'status_id']),
             'group_id' => Group::where('uuid', $this->validated('group_id'))->value('id'),
             'category_id' => MapPointCategory::where('uuid', $this->validated('category_id'))->value('id'),
         ];
@@ -231,6 +234,22 @@ class UpsertMapPointRequest extends FormRequest
         }
 
         return $data;
+    }
+
+    /**
+     * The submitted status, null for none. Without a submitted one, the point keeps its status as far as it fits the category.
+     *
+     * @return array{map_point_status_id?: int|null}
+     */
+    public function statusData(): array
+    {
+        if (! $this->has('status_id')) {
+            return [];
+        }
+
+        $statusUuid = $this->validated('status_id');
+
+        return ['map_point_status_id' => $statusUuid === null ? null : MapPointStatus::where('uuid', $statusUuid)->value('id')];
     }
 
     /**

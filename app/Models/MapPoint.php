@@ -27,6 +27,7 @@ use Wnx\Sends\Support\HasSendsTrait;
 
 /**
  * @property int $group_id
+ * @property int|null $map_point_status_id
  * @property string $uuid
  * @property bool $published
  * @property PublicConsent $public_consent
@@ -63,6 +64,7 @@ class MapPoint extends Model implements HasSends
         'coordinate',
         'published',
         'category_id',
+        'map_point_status_id',
         'location',
         'contact_email',
         'contact_email_verified_at',
@@ -87,6 +89,7 @@ class MapPoint extends Model implements HasSends
     ];
 
     protected $casts = [
+        'map_point_status_id' => 'integer',
         'coordinate' => Coordinate::class,
         'published' => 'boolean',
         'contact_enabled' => 'boolean',
@@ -113,6 +116,44 @@ class MapPoint extends Model implements HasSends
     public function category(): BelongsTo
     {
         return $this->belongsTo(MapPointCategory::class, 'category_id');
+    }
+
+    /**
+     * Only a status that is selectable for the point's category, see MapPointStatus::selectableFor().
+     *
+     * @return BelongsTo<MapPointStatus, $this>
+     */
+    public function status(): BelongsTo
+    {
+        return $this->belongsTo(MapPointStatus::class, 'map_point_status_id');
+    }
+
+    /**
+     * New points and points moved into another category get the default status, unless their status fits the category.
+     *
+     * @param  array<string, mixed>  $options
+     */
+    #[Override]
+    public function save(array $options = []): bool
+    {
+        if (! $this->exists || $this->isDirty('category_id')) {
+            $this->fitStatusToCategory();
+        }
+
+        return parent::save($options);
+    }
+
+    private function fitStatusToCategory(): void
+    {
+        $categoryId = $this->category_id;
+        $tree = $categoryId === null ? null : MapPointCategory::tree();
+        $status = $this->map_point_status_id === null ? null : MapPointStatus::find($this->map_point_status_id);
+
+        if ($status?->isSelectableFor($categoryId, $tree) === true) {
+            return;
+        }
+
+        $this->status()->associate($categoryId === null ? null : $tree?->defaultStatusId($categoryId));
     }
 
     /**

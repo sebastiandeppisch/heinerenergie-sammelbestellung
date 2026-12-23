@@ -151,6 +151,7 @@ function runImport() {
                                 <TableHead>Kategorie</TableHead>
                                 <TableHead>Ort</TableHead>
                                 <TableHead>Status</TableHead>
+                                <TableHead>Sichtbarkeit</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -163,6 +164,7 @@ function runImport() {
                                 <TableCell>{{ row.group_name }}</TableCell>
                                 <TableCell>{{ row.category ?? '–' }}</TableCell>
                                 <TableCell class="max-w-xs truncate">{{ row.location ?? `${row.lat}, ${row.lng}` }}</TableCell>
+                                <TableCell>{{ row.status ?? '–' }}</TableCell>
                                 <TableCell>{{ row.published ? 'Öffentlich' : 'Nicht veröffentlicht' }}</TableCell>
                             </TableRow>
                         </TableBody>

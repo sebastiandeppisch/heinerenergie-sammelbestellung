@@ -39,6 +39,10 @@ const props = defineProps<{
     /** The characteristics points of each category can have: those of the category and of its parents, keyed by category id. */
     characteristicIdsByCategory: Record<string, Array<string>>;
     fieldsByCharacteristic: Record<string, Array<App.Data.FormFieldData>>;
+    statuses: Array<App.Data.MapPointStatusData>;
+    /** The statuses points of each category can have, keyed by category id. */
+    statusIdsByCategory: Record<string, Array<string>>;
+    defaultStatusIdByCategory: Record<string, string | null>;
     contactRequests?: Array<App.Data.MapPointContactRequestData>;
 }>();
 
@@ -68,6 +72,7 @@ const defaultMapPoint: App.Data.MapPointData = {
     contact_email: null,
     contact_enabled: false,
     contact_email_verified_at: null,
+    status: null,
 };
 
 const initialPoint = props.mapPoint || defaultMapPoint;
@@ -79,13 +84,16 @@ function initialValue(field: App.Data.MapPointFieldValueData): FieldValue {
     return field.type === 'image' ? field.images.map((image) => image.name) : field.value;
 }
 
-const form = useForm<App.Data.MapPointData & { field_values: Record<string, FieldValue>; characteristic_ids: Array<string> }>({
+const form = useForm<
+    App.Data.MapPointData & { field_values: Record<string, FieldValue>; characteristic_ids: Array<string>; status_id: string | null }
+>({
     ...initialPoint,
     /** Keyed by field id. Values of fields the chosen category and characteristics do not have are ignored by the server. */
     field_values: Object.fromEntries(
         initialPoint.fields.filter((field) => field.field_id !== null).map((field) => [field.field_id!, initialValue(field)]),
     ),
     characteristic_ids: initialPoint.characteristics.map((characteristic) => characteristic.id),
+    status_id: initialPoint.status?.id ?? null,
 });
 
 function imageEntries(fieldId: string): Array<string | File> {
@@ -116,6 +124,32 @@ function setCharacteristic(characteristicId: string, isChosen: boolean | 'indete
     form.characteristic_ids =
         isChosen === true ? [...form.characteristic_ids, characteristicId] : form.characteristic_ids.filter((id) => id !== characteristicId);
 }
+
+const selectableStatuses = computed(() => {
+    const selectableIds = form.category_id ? (props.statusIdsByCategory[form.category_id] ?? []) : [];
+
+    return props.statuses.filter((status) => selectableIds.includes(status.id));
+});
+
+/** Reka's select cannot hold null, so „no status“ gets its own value. */
+const NO_STATUS = 'none';
+
+const statusSelection = computed({
+    get: () => form.status_id ?? NO_STATUS,
+    set: (value: string) => {
+        form.status_id = value === NO_STATUS ? null : value;
+    },
+});
+
+/** Like on the server, a status the new category does not offer is replaced by its default. */
+watch(
+    () => form.category_id,
+    (categoryId) => {
+        if (!selectableStatuses.value.some((status) => status.id === form.status_id)) {
+            form.status_id = categoryId ? (props.defaultStatusIdByCategory[categoryId] ?? null) : null;
+        }
+    },
+);
 
 /** A point can only keep the characteristics its new category offers. */
 watch(
@@ -253,7 +287,15 @@ function submit() {
     const spoofsPut = isEditing && hasUploads;
 
     form.transform(
-        ({ fields: _fields, former_fields: _formerFields, characteristics: _characteristics, field_values, characteristic_ids, ...data }) => ({
+        ({
+            fields: _fields,
+            former_fields: _formerFields,
+            characteristics: _characteristics,
+            status: _status,
+            field_values,
+            characteristic_ids,
+            ...data
+        }) => ({
             ...data,
             ...(spoofsPut ? { _method: 'put' } : {}),
             // Form data leaves out empty lists, the server reads an empty string as no characteristics.
@@ -369,6 +411,20 @@ const errors: Record<string, string> = form.errors;
                             </SelectContent>
                         </Select>
                         <p v-if="errors.category_id" class="text-sm text-red-500">{{ errors.category_id }}</p>
+                    </div>
+
+                    <div v-if="selectableStatuses.length > 0" class="space-y-2">
+                        <Label for="status">Status</Label>
+                        <Select id="status" v-model="statusSelection">
+                            <SelectTrigger data-test="point-status">
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem :value="NO_STATUS">Ohne Status</SelectItem>
+                                <SelectItem v-for="status in selectableStatuses" :key="status.id" :value="status.id">{{ status.name }}</SelectItem>
+                            </SelectContent>
+                        </Select>
+                        <p v-if="errors.status_id" class="text-sm text-red-500">{{ errors.status_id }}</p>
                     </div>
 
                     <div v-if="categoryFields.length > 0" class="space-y-4 rounded-md border p-4" data-test="category-fields">

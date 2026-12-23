@@ -63,7 +63,7 @@ test('without a mapping all fields are exported', function (): void {
     $this->get(route('mappoints.export', ['format' => 'xlsx']))->assertOk();
 
     Excel::assertDownloaded(exportFilename(SpreadsheetFormat::XLSX), fn (MapPointsExport $export): bool => $export->headings() === [
-        'ID', 'Titel', 'Beschreibung', 'Breitengrad', 'Längengrad', 'Ort', 'Kategorie', 'Veröffentlicht',
+        'ID', 'Titel', 'Beschreibung', 'Breitengrad', 'Längengrad', 'Ort', 'Kategorie', 'Status', 'Veröffentlicht',
     ]);
 });
 
@@ -164,9 +164,9 @@ test('with a category only its points and those of its sub categories are export
 
     $this->get(route('mappoints.export', ['format' => 'xlsx', 'category' => $garden->uuid]))->assertOk();
 
-    Excel::assertDownloaded(exportFilename(SpreadsheetFormat::XLSX), fn (MapPointsExport $export): bool => array_slice($export->headings(), 8) === [
+    Excel::assertDownloaded(exportFilename(SpreadsheetFormat::XLSX), fn (MapPointsExport $export): bool => array_slice($export->headings(), 9) === [
         'Garten › Fläche (m²)', 'Garten › Maßnahme Igeltor', 'Garten › Igeltor › Breite (cm)', 'Garten › Maßnahme Totholz',
-    ] && array_slice($export->map($export->collection()->sole()), 8) === [null, 1, 13, 0]);
+    ] && array_slice($export->map($export->collection()->sole()), 9) === [null, 1, 13, 0]);
 });
 
 test('a template column of a characteristic is only exported for a category that offers it', function (): void {

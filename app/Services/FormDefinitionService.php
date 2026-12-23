@@ -11,6 +11,7 @@ use App\Data\FormToAdviceMappingData;
 use App\Data\FormToMapPointCharacteristicData;
 use App\Data\FormToMapPointFieldData;
 use App\Data\FormToMapPointMappingData;
+use App\Data\FormToMapPointStatusData;
 use App\Data\FormToMapPointSubcategoryData;
 use App\Enums\AdviceType;
 use App\Enums\FieldType;
@@ -24,6 +25,7 @@ use App\Models\FormFieldOption;
 use App\Models\Group;
 use App\Models\MapPointCategory;
 use App\Models\MapPointCharacteristic;
+use App\Models\MapPointStatus;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -305,7 +307,12 @@ class FormDefinitionService
             ? null
             : FormField::where('uuid', $mapping->characteristics_field_id)->first();
 
+        $statusField = $category === null || $mapping->status_field_id === null
+            ? null
+            : FormField::where('uuid', $mapping->status_field_id)->first();
+
         $creator->category()->associate($category);
+        $creator->statusField()->associate($statusField);
         $creator->subcategoryField()->associate($subcategoryField);
         $creator->characteristicsField()->associate($characteristicsField);
         $creator->contactEmailField()->associate(FormField::where('uuid', $mapping->contact_email_field_id)->first());
@@ -320,6 +327,7 @@ class FormDefinitionService
         $creator->save();
 
         $this->updateMapPointSubcategories($creator, $subcategoryField === null ? new Collection : $mapping->subcategory_options);
+        $this->updateMapPointStatuses($creator, $statusField === null ? new Collection : $mapping->status_options);
         $this->updateMapPointCharacteristics($creator, $characteristicsField === null ? new Collection : $mapping->characteristic_options);
         $this->updateMapPointFieldMappings($creator, $category === null ? new Collection : $mapping->field_mappings);
     }
@@ -330,17 +338,19 @@ class FormDefinitionService
         $creator->descriptionField()->dissociate();
         $creator->coordinateField()->dissociate();
         $creator->subcategoryField()->dissociate();
+        $creator->statusField()->dissociate();
         $creator->contactEmailField()->dissociate();
         $creator->contactEnabledField()->dissociate();
         $creator->locationField()->dissociate();
         $creator->followUpFormDefinition()->dissociate();
         $creator->save();
         $creator->subcategories()->delete();
+        $creator->statusMappings()->delete();
     }
 
     /**
      * A follow-up form only fills fields and characteristics of the existing point. Title, description, location,
-     * category, consent and contact stay as the person entered them first, so their mappings are cleared.
+     * category, status, consent and contact stay as the person entered them first, so their mappings are cleared.
      */
     private function updateMapPointFollowUpMapping(FormDefinitionToMapPoint $creator, FormToMapPointMappingData $mapping): void
     {
@@ -374,6 +384,22 @@ class FormDefinitionService
             $creator->subcategories()->create([
                 'option_value' => $option->option_value,
                 'map_point_category_id' => $categoryIds[$option->category_id],
+            ]);
+        }
+    }
+
+    /**
+     * @param  Collection<int, FormToMapPointStatusData>  $options
+     */
+    private function updateMapPointStatuses(FormDefinitionToMapPoint $creator, Collection $options): void
+    {
+        $creator->statusMappings()->delete();
+        $statusIds = MapPointStatus::whereIn('uuid', $options->pluck('status_id'))->pluck('id', 'uuid');
+
+        foreach ($options as $option) {
+            $creator->statusMappings()->create([
+                'option_value' => $option->option_value,
+                'map_point_status_id' => $statusIds[$option->status_id],
             ]);
         }
     }

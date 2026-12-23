@@ -32,5 +32,7 @@ class MapPointTargetPayload extends Data
         public PublicConsent $public_consent = PublicConsent::NOT_REQUIRED,
         public ?string $public_consent_text = null,
         public ?array $public_consent_fields = null,
+        /** Picked by the option of the status field, otherwise the point gets the default status of its category. */
+        public ?int $status_id = null,
     ) {}
 }

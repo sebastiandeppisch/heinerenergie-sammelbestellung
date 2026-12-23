@@ -6,6 +6,7 @@ import Card from '@/shadcn/components/ui/card/Card.vue';
 import CardContent from '@/shadcn/components/ui/card/CardContent.vue';
 import { Checkbox } from '@/shadcn/components/ui/checkbox';
 import { Label } from '@/shadcn/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shadcn/components/ui/select';
 import type { CustomPageProps } from '@/types/pageProps';
 import { Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
@@ -31,6 +32,12 @@ const form = useForm({
     show: props.mapPoint.public_consent === 'given',
     details: props.mapPoint.shows_details,
 });
+
+const statusForm = useForm({ status_id: props.mapPoint.status_id });
+
+function saveStatus() {
+    statusForm.put(route('map-point.manage.status', params.value), { preserveScroll: true });
+}
 
 const confirmingDelete = ref(false);
 
@@ -86,6 +93,28 @@ function destroy() {
                         </Button>
                     </div>
                 </section>
+
+                <form
+                    v-if="mapPoint.statuses.length > 0"
+                    class="flex flex-col gap-3 rounded-md border p-4"
+                    data-test="manage-status"
+                    @submit.prevent="saveStatus"
+                >
+                    <h2 class="font-semibold">Status</h2>
+                    <Label for="manage-status" class="text-sm font-normal">Wie steht es gerade um deinen Eintrag? Die Karte zeigt den Status.</Label>
+                    <Select v-model="statusForm.status_id">
+                        <SelectTrigger id="manage-status" class="w-full sm:w-72" data-test="manage-status-select">
+                            <SelectValue placeholder="Status wählen" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem v-for="status in mapPoint.statuses" :key="status.id" :value="status.id">{{ status.name }}</SelectItem>
+                        </SelectContent>
+                    </Select>
+                    <p v-if="statusForm.errors.status_id" class="text-sm text-red-500">{{ statusForm.errors.status_id }}</p>
+                    <div>
+                        <Button type="submit" :disabled="statusForm.processing || statusForm.status_id === null">Status speichern</Button>
+                    </div>
+                </form>
 
                 <section class="flex flex-col gap-2">
                     <h2 class="font-semibold">Was ist öffentlich?</h2>

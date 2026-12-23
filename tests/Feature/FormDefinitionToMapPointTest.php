@@ -11,6 +11,7 @@ use App\Models\Group;
 use App\Models\MapPoint;
 use App\Models\MapPointCategory;
 use App\Models\MapPointCharacteristic;
+use App\Models\MapPointStatus;
 use App\Models\User;
 use App\Services\SessionService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -401,4 +402,91 @@ test('deleting the characteristics field or a characteristic removes the parts o
 
     $config->formDefinition->delete();
     $this->assertModelMissing($config);
+});
+
+/**
+ * A form for points in a solar category with the statuses planned (default) and running. The option "run" picks the latter.
+ *
+ * @return array{config: FormDefinitionToMapPoint, solar: MapPointCategory, planned: MapPointStatus, running: MapPointStatus, state: FormField}
+ */
+function statusMappingForm(): array
+{
+    $config = FormDefinitionToMapPoint::factory()->create();
+    $solar = MapPointCategory::factory()->for($config->formDefinition->group)->create(['name' => 'Solar']);
+    $planned = MapPointStatus::factory()->for($solar, 'category')->asDefault()->create(['name' => 'Geplant']);
+    $running = MapPointStatus::factory()->for($solar, 'category')->create(['name' => 'In Betrieb', 'sort_order' => 1]);
+    $state = mappingField($config->formDefinition, ['label' => 'Stand', 'type' => FieldType::RADIO], ['run' => 'läuft schon', 'later' => 'kommt noch']);
+    $config->category()->associate($solar);
+    $config->statusField()->associate($state)->save();
+    $config->statusMappings()->create(['option_value' => 'run', 'map_point_status_id' => $running->id]);
+
+    return ['config' => $config, 'solar' => $solar, 'planned' => $planned, 'running' => $running, 'state' => $state];
+}
+
+test('the submitted option picks the status, other options leave the default', function (?string $option, string $expectedStatus): void {
+    ['config' => $config, 'state' => $state] = statusMappingForm();
+
+    $this->post(route('form.submit', $config->formDefinition), mapPointSubmission($config, [$state->uuid => $option]))->assertSessionHasNoErrors();
+
+    expect(MapPoint::sole()->status->name)->toBe($expectedStatus);
+})->with([
+    'mapped option' => ['run', 'In Betrieb'],
+    'option without status' => ['later', 'Geplant'],
+    'no option chosen' => [null, 'Geplant'],
+]);
+
+test('without a status mapping the point gets the default status', function (): void {
+    ['config' => $config, 'state' => $state] = statusMappingForm();
+    $config->statusMappings()->delete();
+    $config->statusField()->dissociate()->save();
+
+    $this->post(route('form.submit', $config->formDefinition), mapPointSubmission($config, [$state->uuid => 'run']))->assertSessionHasNoErrors();
+
+    expect(MapPoint::sole()->status->name)->toBe('Geplant');
+});
+
+test('a mapped status the category no longer offers is replaced by the default', function (): void {
+    ['config' => $config, 'solar' => $solar, 'state' => $state] = statusMappingForm();
+    $balcony = MapPointCategory::factory()->childOf($solar)->create();
+    $ordered = MapPointStatus::factory()->for($balcony, 'category')->asDefault()->create();
+    $config->category()->associate($balcony)->save();
+
+    $this->post(route('form.submit', $config->formDefinition), mapPointSubmission($config, [$state->uuid => 'run']))->assertSessionHasNoErrors();
+
+    expect(MapPoint::sole()->map_point_status_id)->toBe($ordered->id);
+});
+
+test('the form builder saves the status options and rejects statuses of other categories', function (): void {
+    ['config' => $config, 'solar' => $solar, 'planned' => $planned, 'state' => $state] = statusMappingForm();
+    $form = $config->formDefinition;
+    $foreign = MapPointStatus::factory()->create();
+    $text = mappingField($form, ['label' => 'Freitext']);
+    $payload = FormDefinitionData::fromModel($form->load('fields.options'))->toArray();
+    $save = function (array $mapping) use ($form, $payload) {
+        $payload['map_point_mapping'] = [...$payload['map_point_mapping'], ...$mapping];
+
+        return $this->actingAs(mapPointFormAdmin($form->group))->put(route('form-definitions.update', $form), $payload);
+    };
+
+    $save(['status_options' => [['option_value' => 'later', 'status_id' => $planned->uuid]]])->assertSessionHasNoErrors();
+    $mapping = FormToMapPointMappingData::fromModel($config->fresh());
+    expect($mapping->category_id)->toBe($solar->uuid)
+        ->and($mapping->status_field_id)->toBe($state->uuid)
+        ->and($mapping->status_options->toArray())->toBe([['option_value' => 'later', 'status_id' => $planned->uuid]]);
+
+    $save(['status_options' => [['option_value' => 'run', 'status_id' => $foreign->uuid]]])
+        ->assertSessionHasErrors(['map_point_mapping.status_options.0.status_id' => 'Dieser Status ist für die Kategorie Solar nicht verfügbar.']);
+    $save(['status_field_id' => $text->uuid])->assertSessionHasErrors('map_point_mapping.status_field_id');
+});
+
+test('deleting the status field or a status removes the parts of the mapping that refer to them', function (): void {
+    ['config' => $config, 'running' => $running, 'planned' => $planned, 'state' => $state] = statusMappingForm();
+    $config->statusMappings()->create(['option_value' => 'later', 'map_point_status_id' => $planned->id]);
+
+    $running->delete();
+    expect($config->statusMappings()->pluck('option_value')->all())->toBe(['later']);
+
+    $state->delete();
+    expect($config->fresh()->status_field_id)->toBeNull()
+        ->and($config->statusMappings()->count())->toBe(0);
 });

@@ -30,6 +30,9 @@ enum MapPointSpreadsheetField: string
     /** Matched by category name, unknown names create a new category. */
     case CATEGORY = 'category';
 
+    /** Matched by the name of a status the category of the point offers. */
+    case STATUS = 'status';
+
     case PUBLISHED = 'published';
 
     /** A field of a form definition, e.g. of a map point category. The column names the field with its form_field_id. */
@@ -58,6 +61,7 @@ enum MapPointSpreadsheetField: string
             self::LONGITUDE => 'Längengrad',
             self::LOCATION => 'Ort',
             self::CATEGORY => 'Kategorie',
+            self::STATUS => 'Status',
             self::PUBLISHED => 'Veröffentlicht',
             self::FIELD => 'Zusatzfeld',
             self::CHARACTERISTIC => 'Maßnahme',

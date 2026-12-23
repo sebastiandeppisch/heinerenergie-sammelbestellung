@@ -16,7 +16,7 @@ readonly class MapPointCategoryTree
     private array $childIdsById;
 
     /**
-     * @param  array<int, array{uuid: string, parent_id: int|null, image_path: string|null, form_definition_id: int|null}>  $categoriesById  form_definition_id is only set when the category has fields
+     * @param  array<int, array{uuid: string, parent_id: int|null, image_path: string|null, form_definition_id: int|null, default_status_id: int|null, status_ids: array<int, int>|null}>  $categoriesById  form_definition_id is only set when the category has fields, status_ids when it has own statuses
      */
     public function __construct(private array $categoriesById)
     {
@@ -34,8 +34,9 @@ readonly class MapPointCategoryTree
     /**
      * @param  Collection<int, MapPointCategory>  $categories
      * @param  array<int, int>  $formDefinitionIdsWithFields  form definitions that have at least one field
+     * @param  array<int, array<int, int>>  $statusIdsByCategoryId  the sorted own statuses, only of categories that have some
      */
-    public static function fromCategories(Collection $categories, array $formDefinitionIdsWithFields = []): self
+    public static function fromCategories(Collection $categories, array $formDefinitionIdsWithFields = [], array $statusIdsByCategoryId = []): self
     {
         $categoriesById = [];
 
@@ -45,6 +46,8 @@ readonly class MapPointCategoryTree
                 'parent_id' => $category->parent_id,
                 'image_path' => $category->image_path,
                 'form_definition_id' => in_array($category->form_definition_id, $formDefinitionIdsWithFields, true) ? $category->form_definition_id : null,
+                'default_status_id' => $category->default_status_id,
+                'status_ids' => $statusIdsByCategoryId[$category->id] ?? null,
             ];
         }
 
@@ -153,7 +156,47 @@ readonly class MapPointCategoryTree
     }
 
     /**
-     * @param  'image_path'|'form_definition_id'  $key
+     * The category whose statuses the points of this category have, found like its fields: own statuses replace
+     * inherited ones, they are never merged.
+     */
+    public function statusesCategoryId(int $categoryId): ?int
+    {
+        return $this->nearestCategoryWith($categoryId, 'status_ids');
+    }
+
+    /**
+     * The statuses points of this category can have, in their order.
+     *
+     * @return array<int, int>
+     */
+    public function statusIds(int $categoryId): array
+    {
+        $id = $this->statusesCategoryId($categoryId);
+
+        return $id === null ? [] : ($this->categoriesById[$id]['status_ids'] ?? []);
+    }
+
+    /**
+     * The status new points of this category get: the default of the category itself or of its nearest ancestor with a
+     * default among the statuses of this category. A default chosen from former statuses is skipped.
+     */
+    public function defaultStatusId(int $categoryId): ?int
+    {
+        $statusIds = $this->statusIds($categoryId);
+
+        foreach ([$categoryId, ...$this->ancestorIds($categoryId)] as $id) {
+            $defaultStatusId = $this->categoriesById[$id]['default_status_id'] ?? null;
+
+            if (in_array($defaultStatusId, $statusIds, true)) {
+                return $defaultStatusId;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param  'image_path'|'form_definition_id'|'status_ids'  $key
      */
     private function nearestCategoryWith(int $categoryId, string $key): ?int
     {

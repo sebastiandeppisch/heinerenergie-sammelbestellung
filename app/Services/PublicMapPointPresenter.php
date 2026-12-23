@@ -19,7 +19,7 @@ use Illuminate\Support\Collection;
  * Decides what of a map point the public sees. Every public output uses it: the public map with its table,
  * the embed preview and the images. A point is shown when the admin published it and the person did not refuse.
  * With a given consent a detail is shown only when it is public now and its key was consented to, so a field made
- * public later stays private for existing consents. Marker, category and characteristics are always shown.
+ * public later stays private for existing consents. Marker, category, status and characteristics are always shown.
  */
 class PublicMapPointPresenter
 {
@@ -80,7 +80,7 @@ class PublicMapPointPresenter
         $publicFieldIds = MapPointCategory::publicFieldIds();
 
         return $this->scopeVisible($query)
-            ->with(['category', 'group', 'characteristics.category', 'fields.options', 'fields.formField'])
+            ->with(['category', 'group', 'status.category', 'characteristics.category', 'fields.options', 'fields.formField'])
             ->get()
             ->map(fn (MapPoint $mapPoint): PublicMapPointData => PublicMapPointData::fromModel($mapPoint, $tree, $publicFieldIds))
             ->toBase();

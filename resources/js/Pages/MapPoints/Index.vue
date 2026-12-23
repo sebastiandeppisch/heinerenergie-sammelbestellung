@@ -16,6 +16,7 @@ import { useFillViewportHeight } from '@/composables/useFillViewportHeight';
 import CategoryVisibilityFilter from '@/components/CategoryVisibilityFilter.vue';
 import MapPointCategory from '@/components/MapPointCategory.vue';
 import MapPointCharacteristicBadge from '@/components/MapPointCharacteristics/MapPointCharacteristicBadge.vue';
+import MapPointStatusBadge from '@/components/MapPointStatuses/MapPointStatusBadge.vue';
 import MapPointFieldList from '@/components/MapPointFieldList.vue';
 import Card from '@/shadcn/components/ui/card/Card.vue';
 import { Checkbox } from '@/shadcn/components/ui/checkbox';
@@ -23,7 +24,23 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/shadcn/components/ui/
 import { RadioGroup, RadioGroupItem } from '@/shadcn/components/ui/radio-group';
 import type { CustomPageProps } from '@/types/pageProps';
 import { ancestorIds, flattenCategoryTree } from '@/utils/categoryTree';
-import { ChevronDown, ChevronRight, Download, Eye, EyeOff, FilePlus, FileUp, Filter, FolderInput, Map, Pencil, Plus, Tags, Trash } from '@lucide/vue';
+import {
+    ChevronDown,
+    ChevronRight,
+    CircleDot,
+    Download,
+    Eye,
+    EyeOff,
+    FilePlus,
+    FileUp,
+    Filter,
+    FolderInput,
+    Map,
+    Pencil,
+    Plus,
+    Tags,
+    Trash,
+} from '@lucide/vue';
 import { toast } from 'vue-sonner';
 import { route } from 'ziggy-js';
 
@@ -39,6 +56,9 @@ const props = defineProps<{
     characteristics: Array<App.Data.MapPointCharacteristicData>;
     /** The characteristics points of each category can have, keyed by category id. */
     characteristicIdsByCategory: Record<string, Array<string>>;
+    statuses: Array<App.Data.MapPointStatusData>;
+    /** The statuses points of each category can have, keyed by category id. */
+    statusIdsByCategory: Record<string, Array<string>>;
 }>();
 
 setLayoutProps({
@@ -242,6 +262,38 @@ function updateSelectedCharacteristic(action: 'add' | 'remove') {
     );
 }
 
+const showStatusDialog = ref(false);
+/** Reka's select cannot hold null, so „no status“ gets its own value. */
+const NO_STATUS = 'none';
+const targetStatusId = ref<string | null>(null);
+
+/** Only statuses the categories of all selected points offer, as the server requires. */
+const targetStatuses = computed(() =>
+    props.statuses.filter((status) =>
+        selectedPoints.value.every((point) => point.category_id !== null && (props.statusIdsByCategory[point.category_id] ?? []).includes(status.id)),
+    ),
+);
+
+function openStatusDialog() {
+    targetStatusId.value = null;
+    showStatusDialog.value = true;
+}
+
+function updateSelectedStatus() {
+    router.patch(
+        route('mappoints.update-status-of-many'),
+        { ids: selectedVisibleIds.value, status_id: targetStatusId.value === NO_STATUS ? null : targetStatusId.value },
+        {
+            preserveScroll: true,
+            onSuccess: () => {
+                showStatusDialog.value = false;
+                selectedPointIds.value = new Set();
+            },
+            onError: (errors) => Object.values(errors).forEach((error) => toast.error(error)),
+        },
+    );
+}
+
 function deleteSelectedPoints() {
     router.delete(route('mappoints.destroy-many'), {
         data: { ids: selectedVisibleIds.value },
@@ -373,6 +425,16 @@ function deleteMapPoint() {
                     Kategorie ändern
                 </Button>
                 <Button
+                    v-if="selectedVisibleIds.length > 0 && statuses.length > 0"
+                    variant="outline"
+                    size="sm"
+                    data-test="change-status"
+                    @click="openStatusDialog"
+                >
+                    <CircleDot />
+                    Status ändern
+                </Button>
+                <Button
                     v-if="selectedVisibleIds.length > 0 && characteristics.length > 0"
                     variant="outline"
                     size="sm"
@@ -412,6 +474,7 @@ function deleteMapPoint() {
                         <TableHead>Beschreibung</TableHead>
                         <TableHead>Ort</TableHead>
                         <TableHead>Status</TableHead>
+                        <TableHead>Sichtbarkeit</TableHead>
                         <TableHead>Erstellt am</TableHead>
                         <TableHead>Aktionen</TableHead>
                     </TableRow>
@@ -461,6 +524,9 @@ function deleteMapPoint() {
                                 point.location || `${point.coordinate.lat.toFixed(6)}, ${point.coordinate.lng.toFixed(6)}`
                             }}</TableCell>
                             <TableCell>
+                                <MapPointStatusBadge v-if="point.status" :status="point.status" />
+                            </TableCell>
+                            <TableCell>
                                 <span
                                     :class="{
                                         'rounded px-2 py-1 text-xs font-medium': true,
@@ -487,7 +553,7 @@ function deleteMapPoint() {
                         </TableRow>
                         <TableRow v-if="isExpanded(point.id)" class="bg-muted/30 hover:bg-muted/30">
                             <TableCell colspan="2" />
-                            <TableCell colspan="8" class="whitespace-normal">
+                            <TableCell colspan="9" class="whitespace-normal">
                                 <div class="flex flex-wrap gap-x-12 gap-y-4 py-1">
                                     <MapPointFieldList
                                         v-if="point.fields.length > 0"
@@ -506,7 +572,7 @@ function deleteMapPoint() {
                         </TableRow>
                     </template>
                     <TableRow v-if="filteredMapPoints.length === 0">
-                        <TableCell colspan="10" class="py-8 text-center text-gray-500"> Keine Punkte gefunden </TableCell>
+                        <TableCell colspan="11" class="py-8 text-center text-gray-500"> Keine Punkte gefunden </TableCell>
                     </TableRow>
                 </TableBody>
             </Table>
@@ -610,7 +676,8 @@ function deleteMapPoint() {
                         >Kategorie von {{ selectedVisibleIds.length === 1 ? '1 Punkt' : `${selectedVisibleIds.length} Punkten` }} ändern</DialogTitle
                     >
                     <DialogDescription>
-                        Werte von Zusatzfeldern, die die neue Kategorie nicht hat, bleiben als frühere Angaben erhalten.
+                        Werte von Zusatzfeldern, die die neue Kategorie nicht hat, bleiben als frühere Angaben erhalten. Passt der Status eines Punkts
+                        nicht zur neuen Kategorie, bekommt er deren Standard-Status.
                     </DialogDescription>
                 </DialogHeader>
                 <div class="space-y-2">
@@ -635,6 +702,36 @@ function deleteMapPoint() {
                 <DialogFooter>
                     <Button variant="outline" @click="showCategoryDialog = false">Abbrechen</Button>
                     <Button data-test="confirm-change-category" @click="moveSelectedPoints">Kategorie ändern</Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+
+        <Dialog v-model:open="showStatusDialog">
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle
+                        >Status von {{ selectedVisibleIds.length === 1 ? '1 Punkt' : `${selectedVisibleIds.length} Punkten` }} ändern</DialogTitle
+                    >
+                    <DialogDescription>Zur Wahl stehen die Status, die die Kategorien aller ausgewählten Punkte anbieten.</DialogDescription>
+                </DialogHeader>
+                <div class="space-y-2">
+                    <Label for="target_status">Neuer Status</Label>
+                    <Select id="target_status" v-model="targetStatusId">
+                        <SelectTrigger class="w-full" data-test="target-status">
+                            <SelectValue placeholder="Status wählen" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem :value="NO_STATUS">Ohne Status</SelectItem>
+                            <SelectItem v-for="status in targetStatuses" :key="status.id" :value="status.id">{{ status.name }}</SelectItem>
+                        </SelectContent>
+                    </Select>
+                    <p v-if="targetStatuses.length === 0" class="text-sm text-gray-500">
+                        Die Kategorien der ausgewählten Punkte bieten keinen gemeinsamen Status an.
+                    </p>
+                </div>
+                <DialogFooter>
+                    <Button variant="outline" @click="showStatusDialog = false">Abbrechen</Button>
+                    <Button data-test="confirm-change-status" :disabled="targetStatusId === null" @click="updateSelectedStatus">Status ändern</Button>
                 </DialogFooter>
             </DialogContent>
         </Dialog>

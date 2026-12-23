@@ -219,6 +219,12 @@ location_field_id: string | null,
 mode: App.Enums.MapPointTargetMode,
 follow_up_form_definition_id: string | null,
 follow_up_button_text: string | null,
+status_field_id: string | null,
+status_options: App.Data.FormToMapPointStatusData[],
+};
+export type FormToMapPointStatusData = {
+option_value: string,
+status_id: string,
 };
 export type FormToMapPointSubcategoryData = {
 option_value: string,
@@ -408,6 +414,7 @@ characteristics: App.Data.MapPointCharacteristicData[],
 contact_email: string | null,
 contact_enabled: boolean,
 contact_email_verified_at: string | null,
+status: App.Data.MapPointStatusData | null,
 };
 export type MapPointFieldValueData = {
 id: string,
@@ -448,6 +455,7 @@ lat: number,
 lng: number,
 location: string | null,
 category: string | null,
+status: string | null,
 published: boolean,
 group_name: string,
 };
@@ -471,6 +479,8 @@ contact_enabled: boolean,
 contact_email_confirmed: boolean,
 has_advice: boolean,
 follow_up_button_text: string | null,
+status_id: string | null,
+statuses: App.Data.MapPointStatusData[],
 };
 export type MapPointSpreadsheetColumnData = {
 header: string,
@@ -493,6 +503,15 @@ name: string,
 columns: App.Data.MapPointSpreadsheetColumnData[],
 key_field: App.Enums.MapPointSpreadsheetField,
 };
+export type MapPointStatusData = {
+id: string,
+name: string,
+color: string | null,
+is_closed: boolean,
+category_id: string,
+category_name: string,
+map_points_count: number | null,
+};
 export type MapPointTargetPayload = {
 title: any,
 description: any,
@@ -507,6 +526,7 @@ contact_enabled: boolean,
 public_consent: App.Enums.PublicConsent,
 public_consent_text: string | null,
 public_consent_fields: string[] | null,
+status_id: number | null,
 };
 export type NextcloudGroupUserData = {
 nc_id: string | null,
@@ -532,6 +552,7 @@ location: string | null,
 fields: App.Data.MapPointFieldValueData[],
 characteristics: App.Data.MapPointCharacteristicData[],
 has_contact: boolean,
+status: App.Data.MapPointStatusData | null,
 };
 export type SpreadsheetFormatData = {
 value: App.Enums.SpreadsheetFormat,
@@ -607,7 +628,7 @@ export type FormType = 0 | 1 | 2;
 export type GeocodingStatus = 'pending' | 'success' | 'not_found' | 'failed' | 'manual';
 export type HouseType = 0 | 1 | 2;
 export type MapPointDeletedBy = 'person' | 'admin';
-export type MapPointSpreadsheetField = 'ignore' | 'id' | 'title' | 'description' | 'lat' | 'lng' | 'location' | 'category' | 'published' | 'field' | 'characteristic' | 'new_category_field';
+export type MapPointSpreadsheetField = 'ignore' | 'id' | 'title' | 'description' | 'lat' | 'lng' | 'location' | 'category' | 'status' | 'published' | 'field' | 'characteristic' | 'new_category_field';
 export type MapPointTargetMode = 'create' | 'update';
 export type PublicConsent = 'not_required' | 'given' | 'refused';
 export type SpreadsheetFormat = 'xlsx' | 'ods' | 'xls' | 'csv';

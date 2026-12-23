@@ -27,6 +27,8 @@ const props = withDefaults(
         mapPointCharacteristics?: Array<App.Data.MapPointCharacteristicData>;
         mapPointCharacteristicIdsByCategory?: Record<string, Array<string>>;
         mapPointFieldsByCharacteristic?: Record<string, Array<App.Data.FormFieldData>>;
+        mapPointStatuses?: Array<App.Data.MapPointStatusData>;
+        mapPointStatusIdsByCategory?: Record<string, Array<string>>;
         /** The forms of the initiative that add to existing points, the candidates for the follow-up form. */
         mapPointFollowUpForms?: Array<App.Data.MapPointFollowUpFormData>;
     }>(),
@@ -35,6 +37,8 @@ const props = withDefaults(
         mapPointCharacteristics: () => [],
         mapPointCharacteristicIdsByCategory: () => ({}),
         mapPointFieldsByCharacteristic: () => ({}),
+        mapPointStatuses: () => [],
+        mapPointStatusIdsByCategory: () => ({}),
         mapPointCategories: () => [],
         mapPointFieldsByCategory: () => ({}),
         mapPointFieldSourceTypes: () => ({}),
@@ -212,6 +216,8 @@ const mapPointMode = computed({
         mapping.location_field_id = null;
         mapping.subcategory_field_id = null;
         mapping.subcategory_options = [];
+        mapping.status_field_id = null;
+        mapping.status_options = [];
         mapping.follow_up_form_definition_id = null;
         mapping.follow_up_button_text = null;
     },
@@ -769,7 +775,9 @@ const adviceTypeSelectValue = computed({
                             :characteristics="mapPointCharacteristics"
                             :characteristic-ids-by-category="mapPointCharacteristicIdsByCategory"
                             :fields-by-characteristic="mapPointFieldsByCharacteristic"
-                            :allow-subcategory="!isFollowUpMode"
+                            :statuses="mapPointStatuses"
+                            :status-ids-by-category="mapPointStatusIdsByCategory"
+                            :creates-points="!isFollowUpMode"
                             class="border-t pt-4"
                         />
                     </div>

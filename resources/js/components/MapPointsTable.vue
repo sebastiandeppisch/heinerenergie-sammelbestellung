@@ -3,6 +3,7 @@ import CategoryVisibilityFilter from '@/components/CategoryVisibilityFilter.vue'
 import CoordinateFieldPreview from '@/components/FormSubmissions/FieldPreview/CoordinateFieldPreview.vue';
 import MapPointCharacteristicBadge from '@/components/MapPointCharacteristics/MapPointCharacteristicBadge.vue';
 import MapPointFieldList from '@/components/MapPointFieldList.vue';
+import MapPointStatusBadge from '@/components/MapPointStatuses/MapPointStatusBadge.vue';
 import { useExpandedIds } from '@/composables/useExpandedIds';
 import { Button } from '@/shadcn/components/ui/button';
 import { Card, CardContent } from '@/shadcn/components/ui/card';
@@ -46,6 +47,7 @@ interface MapPointRow {
     categoryImagePath: string | null;
     fields: Array<App.Data.MapPointFieldValueData>;
     characteristics: Array<App.Data.MapPointCharacteristicData>;
+    status: App.Data.MapPointStatusData | null;
     hasContact: boolean;
 }
 
@@ -75,6 +77,7 @@ const rows = computed<Array<MapPointRow>>(() =>
                 categoryImagePath: category?.marker_image_path ?? null,
                 fields: point.fields,
                 characteristics: point.characteristics,
+                status: point.status,
                 hasContact: point.has_contact,
             };
         }),
@@ -277,7 +280,12 @@ watch(
                                             />
                                         </div>
                                     </TableCell>
-                                    <TableCell class="min-w-48 font-medium whitespace-normal">{{ row.original.title }}</TableCell>
+                                    <TableCell class="min-w-48 font-medium whitespace-normal">
+                                        {{ row.original.title }}
+                                        <div v-if="row.original.status" class="mt-1">
+                                            <MapPointStatusBadge :status="row.original.status" />
+                                        </div>
+                                    </TableCell>
                                     <TableCell class="max-w-xs truncate">{{ row.original.description }}</TableCell>
                                     <TableCell>
                                         <CoordinateFieldPreview :value="row.original.coordinate" :label="row.original.location || undefined" />

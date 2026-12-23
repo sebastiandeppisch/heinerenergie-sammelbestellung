@@ -19,6 +19,7 @@ class FormToMapPointMappingData extends Data
      * @param  Collection<int, FormToMapPointSubcategoryData>  $subcategory_options
      * @param  Collection<int, FormToMapPointFieldData>  $field_mappings
      * @param  Collection<int, FormToMapPointCharacteristicData>  $characteristic_options
+     * @param  Collection<int, FormToMapPointStatusData>  $status_options
      */
     public function __construct(
         public bool $enabled,
@@ -47,6 +48,10 @@ class FormToMapPointMappingData extends Data
         /** A form with an update target that adds to the created points, offered after submitting and on the manage page. */
         public ?string $follow_up_form_definition_id = null,
         public ?string $follow_up_button_text = null,
+        /** A select or radio field of the form whose options pick the status. */
+        public ?string $status_field_id = null,
+        #[DataCollectionOf(FormToMapPointStatusData::class)]
+        public Collection $status_options = new Collection,
     ) {}
 
     public static function fromModel(?FormDefinitionToMapPoint $model): self
@@ -55,7 +60,7 @@ class FormToMapPointMappingData extends Data
             return new self(enabled: false, consent_text: MapPointConsentService::DEFAULT_DETAILS_TEXT, consent_point_text: MapPointConsentService::DEFAULT_POINT_TEXT);
         }
 
-        $model->loadMissing(['titleField', 'descriptionField', 'coordinateField', 'category', 'subcategoryField', 'subcategories.category', 'fieldMappings.targetField', 'fieldMappings.sourceField', 'characteristicsField', 'characteristicMappings.characteristic', 'contactEmailField', 'contactEnabledField', 'locationField', 'followUpFormDefinition']);
+        $model->loadMissing(['titleField', 'descriptionField', 'coordinateField', 'category', 'subcategoryField', 'subcategories.category', 'fieldMappings.targetField', 'fieldMappings.sourceField', 'characteristicsField', 'characteristicMappings.characteristic', 'contactEmailField', 'contactEnabledField', 'locationField', 'followUpFormDefinition', 'statusField', 'statusMappings.status']);
 
         return new self(
             enabled: true,
@@ -76,6 +81,8 @@ class FormToMapPointMappingData extends Data
             mode: $model->mode,
             follow_up_form_definition_id: $model->followUpFormDefinition?->uuid,
             follow_up_button_text: $model->follow_up_button_text,
+            status_field_id: $model->statusField?->uuid,
+            status_options: $model->statusMappings->map(FormToMapPointStatusData::fromModel(...))->toBase(),
         );
     }
 }

@@ -51,6 +51,8 @@ export function makeMapPointMapping(overrides: Partial<FormToMapPointMappingData
         category_id: null,
         subcategory_field_id: null,
         subcategory_options: [],
+        status_field_id: null,
+        status_options: [],
         field_mappings: [],
         characteristics_field_id: null,
         characteristic_options: [],

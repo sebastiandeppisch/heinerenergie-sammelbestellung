@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import MapPointCharacteristicsSection from '@/components/MapPointCharacteristics/MapPointCharacteristicsSection.vue';
+import MapPointStatusesSection from '@/components/MapPointStatuses/MapPointStatusesSection.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { Button } from '@/shadcn/components/ui/button';
 import { Card, CardContent, CardFooter } from '@/shadcn/components/ui/card';
@@ -24,6 +25,10 @@ const props = defineProps<{
     /** Only sent when editing. */
     characteristics?: Array<App.Data.MapPointCharacteristicData>;
     inheritedCharacteristics?: Array<App.Data.MapPointCharacteristicData>;
+    /** Own or inherited ones. Only sent when editing. */
+    statuses?: Array<App.Data.MapPointStatusData>;
+    defaultStatusId?: string | null;
+    inheritedDefaultStatusId?: string | null;
 }>();
 
 const page = usePage<CustomPageProps>();
@@ -272,6 +277,15 @@ function triggerFileInput() {
                 </CardFooter>
             </form>
         </Card>
+
+        <MapPointStatusesSection
+            v-if="category"
+            class="mt-6"
+            :category-id="category.id"
+            :statuses="statuses ?? []"
+            :default-status-id="defaultStatusId ?? null"
+            :inherited-default-status-id="inheritedDefaultStatusId ?? null"
+        />
 
         <MapPointCharacteristicsSection
             v-if="category"

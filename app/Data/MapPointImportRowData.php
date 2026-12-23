@@ -24,6 +24,7 @@ class MapPointImportRowData extends Data
         public float $lng,
         public ?string $location,
         public ?string $category,
+        public ?string $status,
         public bool $published,
         public string $group_name,
     ) {}

@@ -47,7 +47,7 @@ class MapPointsExport extends DefaultValueBinder implements FromCollection, Shou
     private readonly MapPointFieldService $fieldService;
 
     /**
-     * @param  Collection<int, MapPoint>  $mapPoints  With the relations characteristics, fields.formField and fields.options loaded.
+     * @param  Collection<int, MapPoint>  $mapPoints  With the relations category, status, characteristics, fields.formField and fields.options loaded.
      * @param  array<int, MapPointSpreadsheetColumnData>  $columns
      * @param  EloquentCollection<int, FormField>  $usableFields  The fields that can be exported. Columns of other fields, e.g. deleted ones, are left out.
      * @param  EloquentCollection<int, MapPointCharacteristic>  $usableCharacteristics  The characteristics that can be exported, only those of
@@ -153,6 +153,7 @@ class MapPointsExport extends DefaultValueBinder implements FromCollection, Shou
             MapPointSpreadsheetField::LONGITUDE => $row->coordinate->lng,
             MapPointSpreadsheetField::LOCATION => $this->text($row->location),
             MapPointSpreadsheetField::CATEGORY => $this->text($row->category?->name),
+            MapPointSpreadsheetField::STATUS => $this->text($row->status?->name),
             MapPointSpreadsheetField::PUBLISHED => $row->published ? 'ja' : 'nein',
             MapPointSpreadsheetField::FIELD => $this->fieldValue($row, (string) $column->form_field_id),
             MapPointSpreadsheetField::CHARACTERISTIC => $row->characteristics->contains('uuid', $column->characteristic_id) ? 1 : 0,

@@ -58,6 +58,7 @@ const headerGuesses: Array<[RegExp, Field]> = [
     [/längengrad|laengengrad|longitude|^lng$|^lon$|x-?koordinate/i, 'lng'],
     [/kategorie|category/i, 'category'],
     [/^ort|adresse|location/i, 'location'],
+    [/^status$/i, 'status'],
     [/veröffentlicht|published|öffentlich/i, 'published'],
 ];
 

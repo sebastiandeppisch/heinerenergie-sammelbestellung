@@ -13,6 +13,7 @@ use App\Data\MapPointConsentInfoData;
 use App\Data\MapPointContactRequestData;
 use App\Data\MapPointData;
 use App\Data\MapPointSpreadsheetMappingData;
+use App\Data\MapPointStatusData;
 use App\Data\SpreadsheetFormatData;
 use App\Enums\MapPointDeletedBy;
 use App\Enums\SpreadsheetFormat;
@@ -20,6 +21,7 @@ use App\Http\Requests\DestroyMapPointsRequest;
 use App\Http\Requests\UpdateMapPointsCategoryRequest;
 use App\Http\Requests\UpdateMapPointsCharacteristicRequest;
 use App\Http\Requests\UpdateMapPointsPublishedRequest;
+use App\Http\Requests\UpdateMapPointsStatusRequest;
 use App\Http\Requests\UpsertMapPointRequest;
 use App\Models\FormField;
 use App\Models\Group;
@@ -31,6 +33,7 @@ use App\Services\CurrentGroupService;
 use App\Services\MapPointCharacteristicService;
 use App\Services\MapPointEditLinkService;
 use App\Services\MapPointFieldService;
+use App\Services\MapPointStatusService;
 use App\Services\MapPointVisibilityService;
 use App\Services\PublicMapPointPresenter;
 use App\ValueObjects\MapPointCategoryTree;
@@ -55,17 +58,19 @@ class MapPointController extends Controller
         ]);
     }
 
-    public function index(Request $request, MapPointVisibilityService $visibility, GroupContextContract $groupContext, MapPointCharacteristicService $characteristicService): Response
+    public function index(Request $request, MapPointVisibilityService $visibility, GroupContextContract $groupContext, MapPointCharacteristicService $characteristicService, MapPointStatusService $statusService): Response
     {
         $this->authorize('viewAny', MapPoint::class);
 
         $currentGroup = $groupContext->getCurrentGroup();
+        $tree = MapPointCategory::tree();
 
         return Inertia::render('MapPoints/Index', [
             'mapPoints' => $this->pointData($visibility->visiblePoints(), onlyPublic: false),
             'categories' => $this->categoryData($categories = $visibility->relevantCategories()->with('group')->get()),
             'usableCategoryIdsByGroup' => $visibility->usableCategoryIdsByGroup($visibility->selectableGroups(), $categories),
-            ...$characteristicService->characteristicProps($categories, MapPointCategory::tree()),
+            ...$characteristicService->characteristicProps($categories, $tree),
+            ...$statusService->statusProps($categories, $tree),
             'canImportAndExport' => $request->user()?->can('import', MapPoint::class) === true,
             // System admins may import without a selected group, but imported points need one to belong to.
             'importAndExportNeedGroup' => $currentGroup === null,
@@ -131,6 +136,8 @@ class MapPointController extends Controller
 
         DB::transaction(function () use ($mappoint, $request, $fieldService): void {
             $mappoint->update($request->getData());
+            // Second, because changing the category sets the default status when none was chosen.
+            $mappoint->update($request->statusData());
             $mappoint->characteristics()->sync($request->characteristicIds());
             $fieldService->syncValues($mappoint, $request->fieldValues(), $request->pointFields());
         });
@@ -168,7 +175,8 @@ class MapPointController extends Controller
 
     /**
      * Moves the selected points into one category at once. Values of fields the new category lacks stay as former values,
-     * also those of characteristics the new category does not offer.
+     * also those of characteristics the new category does not offer. A status the new category does not offer is replaced
+     * by its default.
      */
     public function updateCategoryOfMany(UpdateMapPointsCategoryRequest $request, MapPointCharacteristicService $characteristicService): RedirectResponse
     {
@@ -207,6 +215,18 @@ class MapPointController extends Controller
         return redirect()->back()->with('success', $isAdding ? "{$count} jetzt die Maßnahme „{$characteristic->name}“" : "{$count} die Maßnahme „{$characteristic->name}“ nicht mehr");
     }
 
+    public function updateStatusOfMany(UpdateMapPointsStatusRequest $request): RedirectResponse
+    {
+        $mapPoints = $request->mapPoints();
+        $status = $request->status();
+
+        DB::transaction(fn () => $mapPoints->each->update(['map_point_status_id' => $status?->id]));
+
+        $count = $mapPoints->count() === 1 ? 'Ein Kartenpunkt hat' : "{$mapPoints->count()} Kartenpunkte haben";
+
+        return redirect()->back()->with('success', $status === null ? "{$count} jetzt keinen Status" : "{$count} jetzt den Status „{$status->name}“");
+    }
+
     public function updatePublishedOfMany(UpdateMapPointsPublishedRequest $request): RedirectResponse
     {
         $mapPoints = $request->mapPoints();
@@ -232,6 +252,7 @@ class MapPointController extends Controller
 
         $mapPoint = DB::transaction(function () use ($request, $fieldService): MapPoint {
             $mapPoint = MapPoint::create($request->getData());
+            $mapPoint->update($request->statusData());
             $mapPoint->characteristics()->sync($request->characteristicIds());
             $fieldService->syncValues($mapPoint, $request->fieldValues(), $request->pointFields());
 
@@ -246,7 +267,7 @@ class MapPointController extends Controller
     /**
      * The inputs for the category fields are switched in the form when the category changes, so the fields of all categories are sent.
      *
-     * @return array{categories: Collection<int, MapPointCategoryData>, groups: Collection<int, GroupBaseData>, usableCategoryIdsByGroup: array<string, array<int, string>>, fieldsByCategory: array<string, array<int, FormFieldData>>, publicFieldIds: array<int, string>, characteristics: array<int, MapPointCharacteristicData>, characteristicIdsByCategory: array<string, array<int, string>>, fieldsByCharacteristic: array<string, array<int, FormFieldData>>}
+     * @return array{categories: Collection<int, MapPointCategoryData>, groups: Collection<int, GroupBaseData>, usableCategoryIdsByGroup: array<string, array<int, string>>, fieldsByCategory: array<string, array<int, FormFieldData>>, publicFieldIds: array<int, string>, characteristics: array<int, MapPointCharacteristicData>, characteristicIdsByCategory: array<string, array<int, string>>, fieldsByCharacteristic: array<string, array<int, FormFieldData>>, statuses: array<int, MapPointStatusData>, statusIdsByCategory: array<string, array<int, string>>, defaultStatusIdByCategory: array<string, string|null>}
      */
     private function formProps(MapPointVisibilityService $visibility, MapPointFieldService $fieldService): array
     {
@@ -267,6 +288,7 @@ class MapPointController extends Controller
             'fieldsByCategory' => $fieldsByCategory,
             'publicFieldIds' => $publicFieldIds,
             ...app(MapPointCharacteristicService::class)->characteristicProps($categories, $tree),
+            ...app(MapPointStatusService::class)->statusProps($categories, $tree),
         ];
     }
 
@@ -280,7 +302,7 @@ class MapPointController extends Controller
         $tree ??= MapPointCategory::tree();
         $publicFieldIds = MapPointCategory::publicFieldIds();
 
-        return $query->with(['category', 'group', 'characteristics.category', 'fields.options', 'fields.formField'])->get()
+        return $query->with(['category', 'group', 'status.category', 'characteristics.category', 'fields.options', 'fields.formField'])->get()
             ->map(fn (MapPoint $mapPoint): MapPointData => MapPointData::fromModel($mapPoint, $onlyPublic, $tree, $publicFieldIds))
             ->toBase();
     }

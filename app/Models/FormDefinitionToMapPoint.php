@@ -176,6 +176,24 @@ class FormDefinitionToMapPoint extends Model
     }
 
     /**
+     * A select or radio field of the form whose options pick the status of the created points.
+     *
+     * @return BelongsTo<FormField, $this>
+     */
+    public function statusField(): BelongsTo
+    {
+        return $this->belongsTo(FormField::class, 'status_field_id');
+    }
+
+    /**
+     * @return HasMany<FormDefinitionToMapPointStatus, $this>
+     */
+    public function statusMappings(): HasMany
+    {
+        return $this->hasMany(FormDefinitionToMapPointStatus::class);
+    }
+
+    /**
      * @return HasMany<FormDefinitionToMapPointField, $this>
      */
     public function fieldMappings(): HasMany
@@ -192,6 +210,7 @@ class FormDefinitionToMapPoint extends Model
         return DB::transaction(function (): ?bool {
             $this->subcategories()->delete();
             $this->characteristicMappings()->delete();
+            $this->statusMappings()->delete();
             $this->fieldMappings()->delete();
 
             return parent::delete();
@@ -225,6 +244,7 @@ class FormDefinitionToMapPoint extends Model
             group_id: $this->formDefinition->group_id,
             field_values: $this->mappedValues($submission),
             characteristic_ids: $characteristicIds,
+            status_id: $this->statusIdFor($submission),
             location: $location,
             contact_email: $this->contactEmail($submission),
             contact_enabled: $this->contactEnabled($submission),
@@ -286,6 +306,17 @@ class FormDefinitionToMapPoint extends Model
         }
 
         return $this->category;
+    }
+
+    /**
+     * The status picked by the submitted option. The point gets its default status instead when the option picks none
+     * or its category does not offer the status, see MapPoint::save().
+     */
+    private function statusIdFor(FormSubmission $submission): ?int
+    {
+        $selectedOption = $this->statusField?->submissionFields()->where('form_submission_id', $submission->id)->first()?->value;
+
+        return $this->statusMappings->firstWhere('option_value', $selectedOption)?->map_point_status_id;
     }
 
     /**

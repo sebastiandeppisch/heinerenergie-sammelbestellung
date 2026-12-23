@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import MapPointFieldList from '@/components/MapPointFieldList.vue';
+import MapPointStatusBadge from '@/components/MapPointStatuses/MapPointStatusBadge.vue';
 import { Button } from '@/shadcn/components/ui/button';
 import { categoryMarkerIcon } from '@/utils/categoryMarkerIcon';
+import { isClosed } from '@/utils/mapPointFilter';
 import { Link } from '@inertiajs/vue3';
 import { Mail, Minus, Plus } from '@lucide/vue';
 import { LControl, LIcon, LLayerGroup, LMap, LMarker, LPopup, LTileLayer } from '@vue-leaflet/vue-leaflet';
@@ -10,7 +12,7 @@ import 'leaflet/dist/leaflet.css';
 import { ref } from 'vue';
 import { route } from 'ziggy-js';
 
-type MapPoint = Pick<App.Data.PublicMapPointData, 'id' | 'coordinate' | 'title' | 'description' | 'fields' | 'characteristics'> & {
+type MapPoint = Pick<App.Data.PublicMapPointData, 'id' | 'coordinate' | 'title' | 'description' | 'fields' | 'characteristics' | 'status'> & {
     has_contact?: boolean;
 };
 
@@ -93,10 +95,11 @@ function zoomOut() {
                     :key="point.id"
                     :lat-lng="latLng(point.coordinate.lat, point.coordinate.lng)"
                 >
-                    <LIcon v-bind="categoryMarkerIcon(category.marker_image_path)" />
+                    <LIcon v-bind="categoryMarkerIcon(category.marker_image_path)" :class-name="isClosed(point) ? 'opacity-50 grayscale' : ''" />
                     <LPopup>
                         <div class="p-2">
                             <h3 class="text-lg font-bold">{{ point.title }}</h3>
+                            <MapPointStatusBadge v-if="point.status" :status="point.status" class="my-1" />
                             <p class="text-sm">{{ point.description }}</p>
                             <!-- The public map only receives public fields, so internal ones are marked for admins only. -->
                             <MapPointFieldList

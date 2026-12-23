@@ -46,6 +46,7 @@ class MapPointData extends Data
         public ?string $contact_email = null,
         public bool $contact_enabled = false,
         public ?Carbon $contact_email_verified_at = null,
+        public ?MapPointStatusData $status = null,
     ) {}
 
     /**
@@ -60,7 +61,7 @@ class MapPointData extends Data
         $tree ??= MapPointCategory::tree();
         $publicFieldIds ??= MapPointCategory::publicFieldIds();
         $fieldService = app(MapPointFieldService::class);
-        $model->loadMissing(['characteristics.category', 'fields.options', 'fields.formField']);
+        $model->loadMissing(['status.category', 'characteristics.category', 'fields.options', 'fields.formField']);
         $model->fields->each(fn (MapPointField $field): MapPointField => $field->setRelation('mapPoint', $model));
         $characteristicIdsByFormDefinition = $model->characteristics->whereNotNull('form_definition_id')->pluck('uuid', 'form_definition_id');
 
@@ -95,6 +96,7 @@ class MapPointData extends Data
             contact_email: $onlyPublic ? null : $model->contact_email,
             contact_enabled: ! $onlyPublic && $model->contact_enabled,
             contact_email_verified_at: $onlyPublic ? null : $model->contact_email_verified_at,
+            status: $model->status === null ? null : MapPointStatusData::fromModel($model->status),
         );
     }
 

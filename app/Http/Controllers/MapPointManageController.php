@@ -7,6 +7,9 @@ namespace App\Http\Controllers;
 use App\Data\ConsentChoiceData;
 use App\Data\MapPointManageData;
 use App\Models\MapPoint;
+use App\Models\MapPointCategory;
+use App\Models\MapPointStatus;
+use App\Rules\SelectableMapPointStatus;
 use App\Services\CurrentGroupService;
 use App\Services\MapPointConsentManager;
 use App\Services\MapPointContactService;
@@ -17,7 +20,7 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Lets the person behind a point manage its consent and contact requests without an account. Links are requested
+ * Lets the person behind a point manage its status, consent and contact requests without an account. Links are requested
  * by mail, the answer is the same whether a point or address is known or not.
  */
 class MapPointManageController extends Controller
@@ -124,6 +127,29 @@ class MapPointManageController extends Controller
             $mapPoint->contact_email_verified_at === null => 'Kontaktanfragen sind eingeschaltet. Freigeschaltet werden sie, sobald du den Link aus unserer E-Mail öffnest.',
             default => 'Kontaktanfragen sind eingeschaltet. Wir leiten sie an deine E-Mail-Adresse weiter.',
         });
+    }
+
+    /**
+     * The new status is shown at once, it needs no approval.
+     */
+    public function updateStatus(Request $request, string $token): RedirectResponse|Response
+    {
+        $mapPoint = $this->editLinks->findByToken($token);
+
+        if ($mapPoint === null) {
+            return $this->message('invalid');
+        }
+
+        $validated = $request->validate(['status_id' => ['required', new SelectableMapPointStatus(
+            [$mapPoint->category_id],
+            MapPointCategory::tree(),
+            'Dieser Status passt nicht zu deinem Eintrag.',
+        )]]);
+
+        $mapPoint->status()->associate(MapPointStatus::where('uuid', $validated['status_id'])->firstOrFail())->save();
+        $proof = $this->confirmAddress($request, $mapPoint, $token);
+
+        return redirect()->route('map-point.manage.show', ['token' => $token, 'nachweis' => $proof])->with('success', 'Der Status ist gespeichert.');
     }
 
     public function destroy(string $token): Response

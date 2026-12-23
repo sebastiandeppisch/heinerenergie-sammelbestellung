@@ -41,7 +41,7 @@ class HexNetPointPresenter
         return $this->gridService
             ->pointsInPlayArea($hexNet, ['*'], /** @param Builder<MapPoint> $query */ function (Builder $query): void {
                 $this->presenter->scopeVisible($query)
-                    ->with(['category', 'group', 'characteristics.category', 'fields.options', 'fields.formField']);
+                    ->with(['category', 'group', 'status.category', 'characteristics.category', 'fields.options', 'fields.formField']);
             })
             ->map(function (MapPoint $mapPoint) use ($hexNet, $grid, $tree, $publicFieldIds): HexNetPointData {
                 $data = PublicMapPointData::fromModel($mapPoint, $tree, $publicFieldIds);

@@ -23,10 +23,13 @@ const props = withDefaults(
         /** The characteristics points of each category can have, keyed by category id. */
         characteristicIdsByCategory: Record<string, Array<string>>;
         fieldsByCharacteristic: Record<string, Array<FormFieldData>>;
-        /** Forms that add to existing points cannot change their category. */
-        allowSubcategory?: boolean;
+        statuses: Array<App.Data.MapPointStatusData>;
+        /** The statuses points of each category can have, keyed by category id. */
+        statusIdsByCategory: Record<string, Array<string>>;
+        /** Forms that add to existing points cannot change their category and status. */
+        createsPoints?: boolean;
     }>(),
-    { allowSubcategory: true },
+    { createsPoints: true },
 );
 
 const mapping = defineModel<App.Data.FormToMapPointMappingData>('mapping', { required: true });
@@ -58,9 +61,11 @@ const categorySelection = computed({
     get: () => mapping.value.category_id ?? NONE,
     set: (value: string) => {
         mapping.value.category_id = value === NONE ? null : value;
-        // Sub categories and fields belong to the category, so they no longer fit another one.
+        // Sub categories, statuses and fields belong to the category, so they no longer fit another one.
         mapping.value.subcategory_field_id = null;
         mapping.value.subcategory_options = [];
+        mapping.value.status_field_id = null;
+        mapping.value.status_options = [];
         mapping.value.characteristics_field_id = null;
         mapping.value.characteristic_options = [];
         mapping.value.field_mappings = [];
@@ -89,7 +94,8 @@ function setCharacteristic(optionValue: string, characteristicId: string) {
         characteristicId === NONE ? others : [...others, { option_value: optionValue, characteristic_id: characteristicId }];
 }
 
-const subcategoryFieldCandidates = computed(() => props.formFields.filter((field) => field.type === 'select' || field.type === 'radio'));
+/** Fields with exactly one chosen option. */
+const singleChoiceFields = computed(() => props.formFields.filter((field) => field.type === 'select' || field.type === 'radio'));
 
 const subcategoryFieldSelection = computed({
     get: () => mapping.value.subcategory_field_id ?? NONE,
@@ -120,6 +126,31 @@ function subcategoryFor(optionValue: string): string {
 function setSubcategory(optionValue: string, categoryId: string) {
     const others = mapping.value.subcategory_options.filter((option) => option.option_value !== optionValue);
     mapping.value.subcategory_options = categoryId === NONE ? others : [...others, { option_value: optionValue, category_id: categoryId }];
+}
+
+const selectableStatuses = computed(() => {
+    const selectableIds = mapping.value.category_id ? (props.statusIdsByCategory[mapping.value.category_id] ?? []) : [];
+
+    return props.statuses.filter((status) => selectableIds.includes(status.id));
+});
+
+const statusFieldSelection = computed({
+    get: () => mapping.value.status_field_id ?? NONE,
+    set: (value: string) => {
+        mapping.value.status_field_id = value === NONE ? null : value;
+        mapping.value.status_options = [];
+    },
+});
+
+const statusOptions = computed(() => props.formFields.find((field) => field.id === mapping.value.status_field_id)?.options ?? []);
+
+function statusFor(optionValue: string): string {
+    return mapping.value.status_options.find((option) => option.option_value === optionValue)?.status_id ?? NONE;
+}
+
+function setStatus(optionValue: string, statusId: string) {
+    const others = mapping.value.status_options.filter((option) => option.option_value !== optionValue);
+    mapping.value.status_options = statusId === NONE ? others : [...others, { option_value: optionValue, status_id: statusId }];
 }
 
 function sourceCandidates(targetField: FormFieldData): Array<FormFieldData> {
@@ -160,7 +191,7 @@ function setSource(targetFieldId: string, sourceFieldId: string) {
         </FormItem>
 
         <template v-if="mapping.category_id">
-            <FormItem v-if="allowSubcategory">
+            <FormItem v-if="createsPoints">
                 <Label>Unterkategorie aus Formularfeld</Label>
                 <Select v-model="subcategoryFieldSelection">
                     <SelectTrigger data-test="map-point-subcategory-field">
@@ -168,7 +199,7 @@ function setSource(targetFieldId: string, sourceFieldId: string) {
                     </SelectTrigger>
                     <SelectContent>
                         <SelectItem :value="NONE">Nicht auswählen lassen</SelectItem>
-                        <SelectItem v-for="field in subcategoryFieldCandidates" :key="field.id" :value="field.id">{{ field.label }}</SelectItem>
+                        <SelectItem v-for="field in singleChoiceFields" :key="field.id" :value="field.id">{{ field.label }}</SelectItem>
                     </SelectContent>
                 </Select>
                 <p class="text-xs text-muted-foreground">
@@ -177,7 +208,7 @@ function setSource(targetFieldId: string, sourceFieldId: string) {
                 </p>
             </FormItem>
 
-            <div v-if="allowSubcategory && mapping.subcategory_field_id" class="space-y-3 rounded-md border border-gray-200 bg-gray-50 p-4">
+            <div v-if="createsPoints && mapping.subcategory_field_id" class="space-y-3 rounded-md border border-gray-200 bg-gray-50 p-4">
                 <h4 class="text-sm font-medium text-gray-900">Unterkategorie je Option</h4>
                 <FormItem v-for="option in subcategoryOptions" :key="option.id">
                     <Label class="text-xs">{{ option.label }}</Label>
@@ -199,6 +230,41 @@ function setSource(targetFieldId: string, sourceFieldId: string) {
                     </Select>
                 </FormItem>
             </div>
+
+            <template v-if="createsPoints && selectableStatuses.length > 0">
+                <FormItem>
+                    <Label>Status aus Formularfeld</Label>
+                    <Select v-model="statusFieldSelection">
+                        <SelectTrigger data-test="map-point-status-field">
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem :value="NONE">Nicht auswählen lassen</SelectItem>
+                            <SelectItem v-for="field in singleChoiceFields" :key="field.id" :value="field.id">{{ field.label }}</SelectItem>
+                        </SelectContent>
+                    </Select>
+                    <p class="text-xs text-muted-foreground">
+                        Optional: Mit einem Auswahlfeld wählt die ausfüllende Person den Status. Sonst bekommen die Punkte den Standard-Status ihrer
+                        Kategorie.
+                    </p>
+                </FormItem>
+
+                <div v-if="mapping.status_field_id" class="space-y-3 rounded-md border border-gray-200 bg-gray-50 p-4">
+                    <h4 class="text-sm font-medium text-gray-900">Status je Option</h4>
+                    <FormItem v-for="option in statusOptions" :key="option.id">
+                        <Label class="text-xs">{{ option.label }}</Label>
+                        <Select :model-value="statusFor(option.value)" @update:model-value="(value) => setStatus(option.value, String(value))">
+                            <SelectTrigger :data-test="`map-point-status-option-${option.value}`">
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem :value="NONE">Standard-Status</SelectItem>
+                                <SelectItem v-for="status in selectableStatuses" :key="status.id" :value="status.id">{{ status.name }}</SelectItem>
+                            </SelectContent>
+                        </Select>
+                    </FormItem>
+                </div>
+            </template>
 
             <template v-if="selectableCharacteristics.length > 0">
                 <FormItem>

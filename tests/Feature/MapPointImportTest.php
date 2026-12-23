@@ -11,6 +11,7 @@ use App\Models\MapPoint;
 use App\Models\MapPointCategory;
 use App\Models\MapPointCharacteristic;
 use App\Models\MapPointSpreadsheetMapping;
+use App\Models\MapPointStatus;
 use App\Models\User;
 use App\Services\MapPointFieldService;
 use App\Services\SessionService;
@@ -1105,4 +1106,94 @@ test('a template keeps characteristic columns', function (): void {
     ])->assertSessionHasNoErrors();
 
     expect(MapPointSpreadsheetMappingData::fromModel(MapPointSpreadsheetMapping::sole())->columns[3]->characteristic_id)->toBe($hedgehogGate->uuid);
+});
+
+/**
+ * @return array{category: MapPointCategory, planned: MapPointStatus, running: MapPointStatus}
+ */
+function photovoltaicsWithStatuses(Group $group): array
+{
+    $category = MapPointCategory::factory()->for($group)->create(['name' => 'Photovoltaik']);
+
+    return [
+        'category' => $category,
+        'planned' => MapPointStatus::factory()->for($category, 'category')->asDefault()->create(['name' => 'Geplant']),
+        'running' => MapPointStatus::factory()->for($category, 'category')->create(['name' => 'In Betrieb', 'sort_order' => 1]),
+    ];
+}
+
+/**
+ * @return array<int, array{header: string, field: string}>
+ */
+function statusColumns(): array
+{
+    return [
+        ['header' => 'Titel', 'field' => 'title'],
+        ['header' => 'Kategorie', 'field' => 'category'],
+        ['header' => 'Status', 'field' => 'status'],
+        ['header' => 'Breite', 'field' => 'lat'],
+        ['header' => 'Länge', 'field' => 'lng'],
+    ];
+}
+
+/**
+ * @param  array<int, string>  $lines
+ */
+function statusCsv(array $lines): string
+{
+    return implode("\r\n", ['Titel;Kategorie;Status;Breite;Länge', ...$lines])."\r\n";
+}
+
+test('statuses are matched by name regardless of case, new points without one get the default', function (): void {
+    actingAsImportAdmin($this, $this->group);
+    ['category' => $category, 'running' => $running] = photovoltaicsWithStatuses($this->group);
+    $existing = MapPoint::factory()->for($this->group)->create(['title' => 'Bestand', 'category_id' => $category->id, 'map_point_status_id' => $running->id]);
+
+    $token = uploadMapPointFile($this, statusCsv(['Neu;Photovoltaik;in betrieb;49.1;8.6', 'Leer;Photovoltaik;;49.1;8.6', 'Bestand;Photovoltaik;;49.1;8.6']));
+    $this->post(route('mappoints.import.store'), importPayload($token, statusColumns()))->assertRedirect(route('mappoints.index'));
+
+    expect(MapPoint::firstWhere('title', 'Neu')->status->name)->toBe('In Betrieb')
+        ->and(MapPoint::firstWhere('title', 'Leer')->status->name)->toBe('Geplant')
+        ->and($existing->fresh()->map_point_status_id)->toBeNull();
+});
+
+test('points keep their status when the file has no column for it', function (): void {
+    actingAsImportAdmin($this, $this->group);
+    ['category' => $category, 'running' => $running] = photovoltaicsWithStatuses($this->group);
+    $existing = MapPoint::factory()->for($this->group)->create(['title' => 'Bestand', 'category_id' => $category->id, 'map_point_status_id' => $running->id]);
+    $columns = array_map(fn (array $column): array => $column['field'] === 'status' ? [...$column, 'field' => 'ignore'] : $column, statusColumns());
+
+    $token = uploadMapPointFile($this, statusCsv(['Bestand;Photovoltaik;Geplant;49.1;8.6']));
+    $this->post(route('mappoints.import.store'), importPayload($token, $columns))->assertRedirect(route('mappoints.index'));
+
+    expect($existing->fresh()->map_point_status_id)->toBe($running->id);
+});
+
+test('an unknown status is a row error, a status in a category without statuses only a warning', function (): void {
+    actingAsImportAdmin($this, $this->group);
+    photovoltaicsWithStatuses($this->group);
+    MapPointCategory::factory()->for($this->group)->create(['name' => 'Garten']);
+
+    $token = uploadMapPointFile($this, statusCsv(['Anlage;Photovoltaik;Kaputt;49.1;8.6', 'Beet;Garten;Geplant;49.1;8.6']));
+    $this->postJson(route('mappoints.import.preview'), importPayload($token, statusColumns()))
+        ->assertOk()
+        ->assertJsonPath('errors', [['row' => 2, 'column' => 'Status', 'message' => 'Den Status „Kaputt“ gibt es in der Kategorie des Punkts nicht. Erlaubt sind: Geplant, In Betrieb.']])
+        ->assertJsonPath('warnings.0.row', 3)
+        ->assertJsonPath('warnings.0.column', 'Status')
+        ->assertJsonPath('rows.0.status', null);
+});
+
+test('an exported status can be imported again', function (): void {
+    actingAsImportAdmin($this, $this->group);
+    ['category' => $category, 'planned' => $planned, 'running' => $running] = photovoltaicsWithStatuses($this->group);
+    $mapPoint = MapPoint::factory()->for($this->group)->create(['category_id' => $category->id, 'map_point_status_id' => $running->id]);
+    $columns = MapPointsExport::defaultColumns();
+    $file = Excel::raw(new MapPointsExport(MapPoint::with(['category', 'status'])->get(), $columns, SpreadsheetFormat::CSV), SpreadsheetFormat::CSV->excelType());
+    $mapPoint->update(['map_point_status_id' => $planned->id]);
+
+    $token = uploadMapPointFile($this, $file);
+    $this->post(route('mappoints.import.store'), importPayload($token, array_map(fn (MapPointSpreadsheetColumnData $column): array => $column->toArray(), $columns), keyField: 'id'))
+        ->assertRedirect(route('mappoints.index'));
+
+    expect($mapPoint->fresh()->map_point_status_id)->toBe($running->id);
 });

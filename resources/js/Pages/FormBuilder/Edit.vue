@@ -46,6 +46,8 @@ const props = defineProps<{
     mapPointCharacteristics: Array<App.Data.MapPointCharacteristicData>;
     mapPointCharacteristicIdsByCategory: Record<string, Array<string>>;
     mapPointFieldsByCharacteristic: Record<string, Array<FormFieldData>>;
+    mapPointStatuses: Array<App.Data.MapPointStatusData>;
+    mapPointStatusIdsByCategory: Record<string, Array<string>>;
     mapPointFollowUpForms: Array<App.Data.MapPointFollowUpFormData>;
 }>();
 
@@ -514,6 +516,8 @@ const allowedEmbedDomainsText = computed<string>({
                         :map-point-characteristics="mapPointCharacteristics"
                         :map-point-characteristic-ids-by-category="mapPointCharacteristicIdsByCategory"
                         :map-point-fields-by-characteristic="mapPointFieldsByCharacteristic"
+                        :map-point-statuses="mapPointStatuses"
+                        :map-point-status-ids-by-category="mapPointStatusIdsByCategory"
                         :map-point-follow-up-forms="mapPointFollowUpForms"
                     />
                 </TabsContent>

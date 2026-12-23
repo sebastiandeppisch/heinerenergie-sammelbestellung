@@ -256,6 +256,12 @@ class FormField extends Model
             $mapping->characteristicsField()->dissociate()->save();
         });
 
+        // Without the field, its options can no longer pick a status.
+        FormDefinitionToMapPoint::where('status_field_id', $this->id)->get()->each(function (FormDefinitionToMapPoint $mapping): void {
+            $mapping->statusMappings()->delete();
+            $mapping->statusField()->dissociate()->save();
+        });
+
         FormDefinitionToAdvice::where('advice_type_field_id', $this->id)->update(['advice_type_field_id' => null]);
         FormDefinitionToAdvice::where('condition_field_id', $this->id)->update(['condition_field_id' => null]);
 

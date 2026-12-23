@@ -35,6 +35,7 @@ class PublicMapPointData extends Data
         #[DataCollectionOf(MapPointCharacteristicData::class)]
         public Collection $characteristics,
         public bool $has_contact,
+        public ?MapPointStatusData $status = null,
     ) {}
 
     /**
@@ -56,6 +57,7 @@ class PublicMapPointData extends Data
             fields: $point->fields,
             characteristics: $point->characteristics,
             has_contact: $model->hasContact(),
+            status: $point->status,
         );
     }
 }

@@ -65,7 +65,7 @@ class MapPointExportController extends Controller
 
         return Excel::download(
             new MapPointsExport(
-                $mapPoints->with(['category', 'characteristics', 'fields.formField', 'fields.options'])->orderBy('id')->get(),
+                $mapPoints->with(['category', 'status', 'characteristics', 'fields.formField', 'fields.options'])->orderBy('id')->get(),
                 $columns,
                 $format,
                 $fields,

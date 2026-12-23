@@ -8,13 +8,16 @@ use App\Data\GroupBaseData;
 use App\Data\MapPointCategoryData;
 use App\Data\MapPointCategoryFieldData;
 use App\Data\MapPointCharacteristicData;
+use App\Data\MapPointStatusData;
 use App\Http\Requests\UpsertMapPointsCategoryRequest;
 use App\Models\FormField;
 use App\Models\Group;
 use App\Models\MapPoint;
 use App\Models\MapPointCategory;
 use App\Models\MapPointCharacteristic;
+use App\Models\MapPointStatus;
 use App\Services\MapPointCharacteristicService;
+use App\Services\MapPointStatusService;
 use App\Services\MapPointVisibilityService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -78,6 +81,7 @@ class MapPointCategoryController extends Controller
             'category' => MapPointCategoryData::fromModel($mappointCategory->load('group'), canEdit: true),
             'fields' => $this->fieldData($mappointCategory),
             ...$this->characteristicProps($mappointCategory),
+            ...$this->statusProps($mappointCategory),
             ...$this->formProps($visibility),
         ]);
     }
@@ -93,9 +97,9 @@ class MapPointCategoryController extends Controller
     }
 
     /**
-     * Moving the category in the tree removes characteristics of its former ancestors from its points and the points of its sub categories.
+     * Moving the category in the tree removes characteristics and statuses of its former ancestors from its points and the points of its sub categories.
      */
-    public function update(UpsertMapPointsCategoryRequest $request, MapPointCategory $mappointCategory, MapPointCharacteristicService $characteristicService): RedirectResponse
+    public function update(UpsertMapPointsCategoryRequest $request, MapPointCategory $mappointCategory, MapPointCharacteristicService $characteristicService, MapPointStatusService $statusService): RedirectResponse
     {
         $this->authorize('update', $mappointCategory);
         $data = $request->getData();
@@ -108,12 +112,14 @@ class MapPointCategoryController extends Controller
             $data['image_path'] = $request->file('image')->store('categories', 'public');
         }
 
-        DB::transaction(function () use ($mappointCategory, $data, $characteristicService): void {
+        DB::transaction(function () use ($mappointCategory, $data, $characteristicService, $statusService): void {
+            $treeBefore = MapPointCategory::tree();
             $mappointCategory->update($data);
 
             if ($mappointCategory->wasChanged('parent_id')) {
                 $tree = MapPointCategory::tree();
                 $characteristicService->detachUnselectable($tree->subtreeIds([$mappointCategory->id]), $tree);
+                $statusService->resetWhereStatusesChanged($treeBefore, $tree->subtreeIds([$mappointCategory->id]));
             }
         });
 
@@ -175,6 +181,25 @@ class MapPointCategoryController extends Controller
         return [
             'characteristics' => $characteristics->map(fn (MapPointCharacteristic $characteristic): MapPointCharacteristicData => MapPointCharacteristicData::forManagement($characteristic, $publicFieldIds))->all(),
             'inheritedCharacteristics' => $inheritedCharacteristics->map(MapPointCharacteristicData::fromModel(...))->all(),
+        ];
+    }
+
+    /**
+     * The statuses points of this category can have: its own, or else the read-only ones of the nearest parent category
+     * with statuses. The default is the one chosen for this category, the inherited one applies while there is none.
+     *
+     * @return array{statuses: array<int, MapPointStatusData>, defaultStatusId: string|null, inheritedDefaultStatusId: string|null}
+     */
+    private function statusProps(MapPointCategory $category): array
+    {
+        $tree = MapPointCategory::tree();
+        $statuses = MapPointStatus::selectableFor($category->id, $tree)->with('category')->withCount('mapPoints')->get();
+        $inheritedDefaultId = $category->parent_id === null ? null : $tree->defaultStatusId($category->parent_id);
+
+        return [
+            'statuses' => $statuses->map(MapPointStatusData::fromModel(...))->all(),
+            'defaultStatusId' => $statuses->find($category->default_status_id)?->uuid,
+            'inheritedDefaultStatusId' => $statuses->find($inheritedDefaultId)?->uuid,
         ];
     }
 

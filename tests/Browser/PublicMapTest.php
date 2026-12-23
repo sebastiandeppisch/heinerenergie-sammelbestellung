@@ -6,6 +6,7 @@ use App\Models\MapEmbed;
 use App\Models\MapPoint;
 use App\Models\MapPointCategory;
 use App\Models\MapPointCharacteristic;
+use App\Models\MapPointStatus;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
@@ -229,4 +230,43 @@ test('the popup shows each characteristic of the point once, with its public fie
         ->assertNoJavaScriptErrors();
 
     expect($page->script("document.querySelectorAll('.leaflet-popup-content [data-test=characteristic-badge]').length"))->toBe(2);
+});
+
+test('the filters hide closed points and points without a checked characteristic', function (): void {
+    $solar = MapPointCategory::factory()->for($this->group)->withoutImage()->create(['name' => 'Solar']);
+    $garden = MapPointCategory::factory()->for($this->group)->withoutImage()->create(['name' => 'Garten']);
+    $running = MapPointStatus::factory()->for($solar, 'category')->create(['name' => 'In Betrieb']);
+    $closed = MapPointStatus::factory()->for($solar, 'category')->closed()->create(['name' => 'Stillgelegt']);
+    $battery = MapPointCharacteristic::factory()->for($solar, 'category')->create(['name' => 'Speicher']);
+    $hedgehogGate = MapPointCharacteristic::factory()->for($garden, 'category')->create(['name' => 'Igeltor']);
+    $mapEmbed = MapEmbed::factory()->for($this->group)->create(['lat' => 49.8728475, 'lng' => 8.6510204, 'zoom' => 13]);
+    $mapEmbed->mapPointCategories()->sync([$solar->id, $garden->id]);
+    $point = fn (MapPointCategory $category, array $attributes = []): MapPoint => MapPoint::factory()->for($this->group)
+        ->create(['lat' => 49.8728475, 'lng' => 8.6510204, 'published' => true, 'category_id' => $category->id, ...$attributes]);
+    $point($solar, ['map_point_status_id' => $running->id]);
+    $point($solar, ['map_point_status_id' => $closed->id])->characteristics()->attach($battery);
+    $point($garden)->characteristics()->attach($hedgehogGate);
+
+    $page = visit(route('map.public', $mapEmbed));
+    $markers = fn (string $selector = ''): int => $page->script("document.querySelectorAll('img.leaflet-marker-icon{$selector}').length");
+
+    $page->assertPresent('img.leaflet-marker-icon');
+    expect([$markers(), $markers('.grayscale')])->toBe([3, 1]);
+
+    $page->click('#map-only-current');
+    expect([$markers(), $markers('.grayscale')])->toBe([2, 0]);
+
+    $page->click("#map-characteristic-{$hedgehogGate->uuid}");
+    expect($markers())->toBe(1);
+
+    $page->click("#map-characteristic-{$battery->uuid}");
+    expect($markers())->toBe(1);
+
+    $page->click('#map-only-current');
+    expect($markers())->toBe(2);
+
+    $page->click("#map-characteristic-{$battery->uuid}")->click("#map-characteristic-{$hedgehogGate->uuid}");
+    expect($markers())->toBe(3);
+
+    $page->assertNoJavaScriptErrors();
 });

@@ -6,10 +6,12 @@ namespace App\Models;
 
 use App\Models\Traits\HasMapPointFields;
 use App\Models\Traits\HasUuid;
+use App\Services\MapPointStatusService;
 use App\ValueObjects\MapPointCategoryTree;
 use Database\Factories\MapPointCategoryFactory;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -23,6 +25,7 @@ use Override;
  * @property int $group_id
  * @property int|null $parent_id
  * @property int|null $form_definition_id
+ * @property int|null $default_status_id
  */
 class MapPointCategory extends Model
 {
@@ -37,6 +40,11 @@ class MapPointCategory extends Model
         'parent_id',
         'name',
         'image_path',
+        'default_status_id',
+    ];
+
+    protected $casts = [
+        'default_status_id' => 'integer',
     ];
 
     /**
@@ -81,6 +89,24 @@ class MapPointCategory extends Model
         return $this->hasMany(MapPointCharacteristic::class)->orderBy('sort_order');
     }
 
+    /**
+     * The own statuses. Without any, the category has those of its nearest ancestor, see MapPointStatus::selectableFor().
+     *
+     * @return HasMany<MapPointStatus, $this>
+     */
+    public function statuses(): HasMany
+    {
+        return $this->hasMany(MapPointStatus::class)->orderBy('sort_order')->orderBy('id');
+    }
+
+    /**
+     * @return BelongsTo<MapPointStatus, $this>
+     */
+    public function defaultStatus(): BelongsTo
+    {
+        return $this->belongsTo(MapPointStatus::class, 'default_status_id');
+    }
+
     protected function formDefinitionName(): string
     {
         return 'Felder der Kategorie '.$this->name;
@@ -116,7 +142,7 @@ class MapPointCategory extends Model
      */
     public static function tree(): MapPointCategoryTree
     {
-        $categories = self::query()->get(['id', 'uuid', 'parent_id', 'image_path', 'form_definition_id']);
+        $categories = self::query()->get(['id', 'uuid', 'parent_id', 'image_path', 'form_definition_id', 'default_status_id']);
         $formDefinitionIdsWithFields = FormField::query()
             ->whereIn('form_definition_id', $categories->pluck('form_definition_id')->filter())
             ->distinct()
@@ -124,7 +150,15 @@ class MapPointCategory extends Model
             ->map(fn (mixed $id): int => (int) $id)
             ->all();
 
-        return MapPointCategoryTree::fromCategories($categories, $formDefinitionIdsWithFields);
+        $statusIdsByCategoryId = MapPointStatus::query()
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->get(['id', 'map_point_category_id'])
+            ->groupBy('map_point_category_id')
+            ->map(fn (Collection $statuses): array => $statuses->modelKeys())
+            ->all();
+
+        return MapPointCategoryTree::fromCategories($categories, $formDefinitionIdsWithFields, $statusIdsByCategoryId);
     }
 
     /**
@@ -155,20 +189,27 @@ class MapPointCategory extends Model
      * Sub categories and points move up to the parent, so nothing is lost. The category's own fields and
      * characteristics are deleted, their values stay on the points as former values. The parent's group is
      * an ancestor of this category's group, so they may still use it. Embeds showing this category
-     * keep showing its sub categories.
+     * keep showing its sub categories. Points whose status was one of this category get the default of the category they have then.
      */
     #[Override]
     public function delete(): ?bool
     {
         $isDeleted = DB::transaction(function (): ?bool {
             $childIds = $this->children()->pluck('id')->all();
+            $treeBefore = self::tree();
 
             foreach ($this->mapEmbeds as $mapEmbed) {
                 $mapEmbed->mapPointCategories()->syncWithoutDetaching($childIds);
             }
 
             $this->children()->update(['parent_id' => $this->parent_id]);
-            $this->mapPoints()->update(['category_id' => $this->parent_id]);
+            $this->mapPoints()->update([
+                'category_id' => $this->parent_id,
+                // Inherited statuses are those of the parent, so only points with own statuses of this category need another one.
+                ...($treeBefore->statusesCategoryId($this->id) === $this->id
+                    ? ['map_point_status_id' => $this->parent_id === null ? null : $treeBefore->defaultStatusId($this->parent_id)]
+                    : []),
+            ]);
 
             // Forms create their points in the parent from now on, like the points of this category moved there.
             FormDefinitionToMapPoint::where('map_point_category_id', $this->id)->update(['map_point_category_id' => $this->parent_id]);
@@ -176,12 +217,15 @@ class MapPointCategory extends Model
 
             // The points moved to the parent, where these characteristics can not be chosen.
             $this->characteristics()->get()->each->delete();
+            $this->statuses()->delete();
 
             $formDefinition = $this->formDefinition;
             $isDeleted = parent::delete();
 
             // Values of the deleted fields stay on the points as former values.
             $formDefinition?->delete();
+
+            app(MapPointStatusService::class)->resetWhereStatusesChanged($treeBefore, $treeBefore->descendantIds($this->id));
 
             return $isDeleted;
         });
